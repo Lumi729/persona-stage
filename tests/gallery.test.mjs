@@ -19,3 +19,18 @@ test('cycling preserves adjacent portraits and bounded frame count',()=>{
   }
  }
 });
+import {exhibition,relocate} from '../gallery.mjs';
+test('default includes new people, custom order skips missing and duplicate ids without adding others',()=>{
+ const all=['a','b','c'];
+ assert.deepEqual(exhibition(all),all);
+ assert.deepEqual(exhibition(all,['b','d','b','a']),['b','a']);
+ assert.deepEqual(exhibition(all,[]),[]);
+});
+test('moving works both directions without changing the saved order, then wraps',()=>{
+ const saved=['a','b','c'];
+ const draft=relocate(saved,'c',0);
+ assert.deepEqual(draft,['c','a','b']);
+ assert.deepEqual(relocate(draft,'c',2),saved);
+ assert.equal(neighbors(draft,2)[3].id,'c');
+ assert.equal(saved[0],'a');
+});
