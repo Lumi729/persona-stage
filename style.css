@@ -268,3 +268,14 @@
 .joint-sides:not([hidden]){position:absolute;inset:auto 3% 72px;display:flex;gap:6px;justify-content:center;z-index:5}
 .window .louvre .joint-sides button{min-width:0;max-width:49%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;border-radius:18px;border:1px solid #dec091;background:#523535f5;color:#ffe6bb;padding:7px 12px}
 .window .louvre .joint-sides button[aria-pressed=true]{background:#ffefca;color:#57362d}
+.window .louvre .hall-controls{gap:4px;padding-inline:4px}
+.window .louvre .hall-controls button{padding:6px clamp(5px,2cqw,10px);white-space:nowrap}
+.frame-gap:not([hidden]){position:absolute;z-index:5;inset:auto 3% 66px;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:18px;background:#fff6e7;color:#613c2b;font-size:12px;border:1px solid #dab68e}
+.frame-gap input{flex:1;min-width:0;width:0;accent-color:#945946}
+.window .louvre .frame-gap button{font-size:12px;border:1px solid #dab68e;background:#fffaf1;color:#613c2b;padding:5px 8px;border-radius:14px}
+.window .frame-editing .hall-controls button:last-child{color:#58362b;background:#ffefca}
+.frame-editing .art-mount.pose-selected{z-index:2}
+.frame-editing .salon{touch-action:none}
+.split-layout .joint-sides:not([hidden]){top:9px;bottom:auto}
+.split-layout .museum-head{visibility:hidden}
+.frame-editing .museum-foot,.frame-editing .museum-tip{visibility:hidden}

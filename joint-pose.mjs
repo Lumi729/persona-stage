@@ -19,10 +19,53 @@ export function applyJoint(img,pose,mirror=false){
     img.style.transform='translate('+pose.offsetX+'%,'+pose.offsetY+'%) scale('+pose.scale+')'+(mirror?' scaleX(-1)':'');
 }
 
+// Frame geometry belongs to a hall and a cast. Changing the image inside
+// the same frame must not move it; single, paired and joint layouts differ.
+export function frameState(room,members,member){
+    const group=JSON.stringify([member==null?'joint':'portraits',[...members].sort()]);
+    const key=JSON.stringify([group,member??null]);
+    return {
+        key,group,photo:key,
+        get pose(){return room.framePoses?.[key]||{photo:key}},
+        set pose(value){room.framePoses??={};room.framePoses[key]=value},
+        get gap(){return room.frameGaps?.[group]??2},
+        set gap(value){room.frameGaps??={};room.frameGaps[group]=Math.max(0,Math.min(30,value))}
+    };
+}
+export function frameOffsets(states){
+    const poses=states.map(jointPose);
+    // The split view has two equal 49% mounts and a native 2% gutter.
+    // Compensate for zoom so spacing can be changed without resizing either frame.
+    if(poses.length!==2)return poses;
+    const halfGap=(states[0].gap-2)/.98;
+    return poses.map((p,i)=>{
+        const shift=halfGap+(p.scale-1)*50;
+        return {...p,offsetX:p.offsetX+(i?shift:-shift)};
+    });
+}
+export function applyFrames(frames){
+    const poses=frameOffsets(frames.map(f=>f.layout));
+    frames.forEach((f,i)=>applyJoint(f.mount,poses[i]));
+}
+
 // The wall retains its normal tap / swipe unless a hold or a pinch takes ownership.
-export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()=>[center()],renderPose}){
+export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()=>[center()],renderLayout=()=>{},renderPose}){
     const tray=el('div',null,'pose-tray joint-tray'),slider=el('input'),percent=el('output');
+    let layout=false;
+    const state=card=>layout?card.layout:card.pair;
     const points=new Map();
+    const gapBar=el('div',null,'frame-gap'),gap=el('input'),amount=el('output');
+    gap.type='range';gap.min=0;gap.max=30;gap.step=1;gap.setAttribute('aria-label','双框间距');
+    gapBar.append(el('span','间距'),gap,amount,button('恢复间距',()=>setGap(2)));
+    gapBar.hidden=true;
+    function setGap(n){
+        if(!layout||!selected||points.size||targets().length!==2)return;
+        selected.layout.gap=n;syncGap();renderLayout();save();
+    }
+    function syncGap(){
+        gapBar.hidden=!layout||!selected||targets().length!==2;
+        if(!gapBar.hidden){gap.value=selected.layout.gap;amount.textContent=gap.value+'%'}
+    }
     const sides=el('div',null,'joint-sides');
     const sideButtons=['左框','右框'].map((title,i)=>button(title,()=>{
         const target=targets()[i];if(!points.size&&target)open(target);
@@ -30,7 +73,8 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     sides.append(...sideButtons);sides.hidden=true;
     function highlight(card){
         selected?.mount?.classList.remove('pose-selected');
-        selected=card;
+        selected=card;syncGap();
+        hall.classList?.toggle('split-layout',!!card&&layout&&targets().length===2);
         if(!card){sides.hidden=true;return}
         card.mount?.classList.add('pose-selected');
         const frames=targets();sides.hidden=frames.length!==2;
@@ -38,7 +82,7 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
             b.textContent=(i?'右框 · ':'左框 · ')+frames[i].photo.alt;
             b.setAttribute('aria-pressed',String(frames[i]===card));
         });
-        slider.setAttribute('aria-label',(card.photo.alt||'画面')+'缩放');
+        slider.setAttribute('aria-label',(card.photo.alt||'画面')+(layout?'画框':'图片')+'缩放');
     }
     let selected=null,start=null,baseline=null,timer,dirty=false,pinchOnly=false;
     slider.type='range';slider.min=50;slider.max=200;slider.setAttribute('aria-label','合照缩放');
@@ -48,17 +92,19 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     }
     function open(card){
         if(!card?.photo||!targets().includes(card))return;
-        highlight(card);tray.hidden=false;sync(jointPose(card.pair));schedule();
+        highlight(card);tray.hidden=false;sync(jointPose(state(card)));schedule();
     }
     function update(p){
-        if(!selected||!targets().includes(selected)||selected.pair.photo!==selected.asset)return;
-        const pose={photo:selected.asset,scale:p.scale,offsetX:p.offsetX,offsetY:p.offsetY};
-        selected.pair.pose=pose;dirty=true;renderPose(selected,pose);sync(pose);
+        if(!selected||!targets().includes(selected)||(!layout&&selected.pair.photo!==selected.asset))return;
+        const pose={photo:state(selected).photo,scale:p.scale,offsetX:p.offsetX,offsetY:p.offsetY};
+        state(selected).pose=pose;dirty=true;
+        if(layout)renderLayout();else renderPose(selected,pose);
+        sync(pose);
     }
     function commit(){if(dirty){dirty=false;save()}}
     function zoom(value,reset=false){
         if(!selected||points.size)return;
-        const p=jointPose(selected.pair);p.scale=Math.min(200,Math.max(50,value))/100;
+        const p=jointPose(state(selected));p.scale=Math.min(200,Math.max(50,value))/100;
         if(reset)p.offsetX=p.offsetY=0;
         update(p);commit();
     }
@@ -66,16 +112,21 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         clearTimeout(timer);points.clear();start=null;baseline=null;pinchOnly=false;commit();
     }
     function close(){
-        end();highlight(null);tray.hidden=true;
+        end();highlight(null);tray.hidden=true;layout=false;
+        hall.classList?.remove('frame-editing');
     }
     function rebase(){
-        const mat=selected.photo.parentElement;
-        baseline={pose:jointPose(selected.pair),points:[...points.values()],width:mat.clientWidth,height:mat.clientHeight};
+        const mat=layout?selected.mount:selected.photo.parentElement;
+        const scale=selected.layout?jointPose(selected.layout).scale:1;
+        baseline={pose:jointPose(state(selected)),points:[...points.values()],
+            width:layout?mat.offsetWidth:mat.clientWidth*scale,
+            height:layout?mat.offsetHeight:mat.clientHeight*scale};
     }
+    gap.oninput=()=>setGap(Number(gap.value));
     slider.oninput=()=>zoom(Number(slider.value));
     tray.append(button('−',()=>zoom(+slider.value-5)),slider,button('＋',()=>zoom(+slider.value+5)),percent,
         button('复位',()=>zoom(100,true)),button('完成',()=>{close();schedule()}));
-    hall.append(tray,sides);
+    hall.append(tray,sides,gapBar);
     const point=e=>({x:e.clientX,y:e.clientY});
     function down(e,card){
         if(!card?.photo||!targets().includes(card)||points.size>=2)return false;
@@ -117,5 +168,10 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     function cancel(e){if(points.has(e.pointerId))end()}
     wall.onpointermove=move;
     wall.oncontextmenu=e=>{if(center()?.frame.contains(e.target))e.preventDefault()};
-    return {down,up,cancel,close,editing:()=>!!selected,open:()=>open(targets()[0])};
+    function begin(frameMode=false){
+        if(points.size)return;
+        const target=selected||targets()[0];if(!target)return;
+        layout=frameMode;hall.classList?.toggle('frame-editing',layout);open(target);
+    }
+    return {down,up,cancel,close,editing:()=>!!selected,open:()=>begin(),layout:()=>begin(true)};
 }
