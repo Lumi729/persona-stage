@@ -1,3 +1,4 @@
+import {plateEditor} from './plaque.mjs';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0420';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
@@ -52,7 +53,10 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     const layoutButton=button('画框',()=>pose.layout());
     layoutButton.title='画框布局 · 拖动、缩放、旋转与双框间距';
     scaleButton.title='调整框内图片';
-    scaleButton.hidden=layoutButton.hidden=true;strip.append(scaleButton,layoutButton);
+    const plate=plateEditor({hall,plaque,room,button,el,save,pause(){
+        pose.close();drag=null;clearTimeout(timer);
+    },resume:schedule});
+    scaleButton.hidden=layoutButton.hidden=true;strip.append(plate.entry,scaleButton,layoutButton);
     function syncZoom(){scaleButton.hidden=layoutButton.hidden=!targets().length}
     async function cover(members,itemId,asset){
         const target=room(),key=pairKey(members);
@@ -177,7 +181,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     }));
     editor.append(count,search,tools,el('small','长按头像或名字拖动排序 · 点序号可直接改位置'),list,actions);
     function dispose(c){c.dead=true;c.frame.remove();for(const url of c.urls)URL.revokeObjectURL(url)}
-    function clear(){pose.close();clearTimeout(timer);drag=null;cards.forEach(dispose);cards=[]}
+    function clear(){plate.close();pose.close();clearTimeout(timer);drag=null;cards.forEach(dispose);cards=[]}
     function leave(id){
         const group=groups.get(id);
         if(id&&(group?.some(isChar)||pairConfig(group).joint)){
@@ -186,7 +190,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         settings.gallery=false;save();auto=false;refresh();if(id)select(id,groups.get(id)?.[1])}
     function schedule(){
         clearTimeout(timer);play.textContent=auto?'暂停':'巡展';
-        if(!pose.editing()&&editor.hidden&&!manager.isOpen()&&!album.isOpen()&&auto&&visible()&&!hall.hidden&&ids.length>1&&!document.hidden&&!drag)timer=setTimeout(()=>move(1),4800);
+        if(!plate.editing()&&!pose.editing()&&editor.hidden&&!manager.isOpen()&&!album.isOpen()&&auto&&visible()&&!hall.hidden&&ids.length>1&&!document.hidden&&!drag)timer=setTimeout(()=>move(1),4800);
     }
     document.addEventListener('visibilitychange',schedule);
     function make(id,slot){
@@ -264,10 +268,11 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         inscription.textContent=[caption,pair.line,members.map(id=>manager.art(id).text).filter(Boolean).join(' · ')].filter(Boolean).join('\n');
         hall.querySelector('.museum-tip').textContent=members.length===2&&!pair.joint?'长按调人像 · 点画框调角度和间距':'长按调图片 · 点画框调大小和角度';
         number.textContent=String(i+1).padStart(2,'0')+'   /   '+String(ids.length).padStart(2,'0');
+        plate.bind(members);
         prev.disabled=next.disabled=play.disabled=ids.length<2;schedule();
     }
     function move(step){
-        if(ids.length<2)return;
+        if(plate.editing()||ids.length<2)return;
         pose.close();drag=null;focus=ids[(ids.indexOf(focus)+step+ids.length)%ids.length];paint(step);
     }
     wall.onpointerdown=e=>{
@@ -290,7 +295,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         schedule();
     };
     wall.onlostpointercapture=wall.onpointercancel=e=>{pose.cancel(e);if(drag?.id===e.pointerId){drag=null;schedule()}};
-    hall.onkeydown=e=>{if(pose.editing()){if(e.key==='Escape'){pose.close();schedule()}return}if(!editor.hidden||manager.isOpen()||album.isOpen())return;if(e.key==='Escape')immerse(false);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+    hall.onkeydown=e=>{if(plate.editing()){if(e.key==='Escape')plate.finish();return}if(pose.editing()){if(e.key==='Escape'){pose.close();schedule()}return}if(!editor.hidden||manager.isOpen()||album.isOpen())return;if(e.key==='Escape')immerse(false);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
     function refresh(){
         if(album.isOpen())album.close();
         clear();
@@ -310,6 +315,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         if(ids.length<2)auto=false;
         hall.querySelector('.museum-tip').textContent=ids.length?'左右滑动 · 轻触中央画作入镜':'点「布展」选择人设';
         if(!ids.length){
+            plate.bind(null);
             inscription.textContent=room().duo?'请在布展中选满两人':'';
             focus='';label.textContent='暂未布展';number.textContent='0 / 0';
             prev.disabled=next.disabled=play.disabled=true;schedule();return;
