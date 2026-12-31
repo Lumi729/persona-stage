@@ -1,8 +1,8 @@
 import {importPack} from './theme-pack.mjs?v=0428';
 import {createIllustrator} from './illustration.mjs?v=0431';
 import {createJournal} from './journal.mjs?v=0428';
-import {gallery} from './gallery.mjs?v=0433';
-import { setupUpdates } from './updater.mjs?v=0434';
+import {gallery} from './gallery.mjs?v=0435';
+import { setupUpdates } from './updater.mjs?v=0435';
 import {createMirror} from './mirror.mjs?v=0429';
 import { getContext } from '../../../extensions.js';
 import { saveSettings, user_avatar } from '../../../../script.js';

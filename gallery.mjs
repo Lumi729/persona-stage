@@ -1,6 +1,6 @@
 import {plateEditor} from './plaque.mjs?v=0428';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0431';
-import {createAlbum,setHallPhoto} from './album.mjs?v=0433';
+import {createAlbum,setHallPhoto} from './album.mjs?v=0435';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0428';
 export function exhibition(all,order){
     const available=new Set(all);
@@ -14,6 +14,15 @@ export function relocate(list,id,index){
 export function neighbors(ids,index){
     if(!ids.length)return [];
     return (ids.length===1?[0]:[-2,-1,0,1,2]).map(slot=>({slot,id:ids[((index+slot)%ids.length+ids.length)%ids.length]}));
+}
+export function shelfPairs(groups,focus){
+    const pairs=new Map();
+    for(const [id,members] of groups){
+        if(members.length!==2)continue;
+        const key=pairKey(members);
+        if(!pairs.has(key)||id===focus)pairs.set(key,{id,members});
+    }
+    return [...pairs.values()];
 }
 export function gallery({getContext,stage,win,el,button,settings,save,entries:users,current,name:userName,profile,readAsset,select,visible,notify,thumbnail:userThumb,characters=()=>[],charThumb=()=>null,illustrator,journal,write,storeAsset,deleteAsset,pauseTheme}){
     let chars=new Map();
@@ -68,16 +77,25 @@ export function gallery({getContext,stage,win,el,button,settings,save,entries:us
         }
     }
     const album=createAlbum({getContext,cover,illustrator,journal,hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,done:schedule});
-    const book=button('纪念册',()=>{
+    function openShelf(){
         pose.close();drag=null;
-        const members=groups.get(focus);
-        if(members?.length!==2){
-            const target=settings.halls.find(r=>r.duo&&(r.looks?.length||r.order?.length>=2));
-            if(target){manager.switchRoom(target);refresh();if(groups.get(focus)?.length===2)return book.click()}
-            manager.open();return notify('在展厅中选择双人展厅，添加 User 和 Char 后打开纪念册。');
+        const currentRoom=room(),members=groups.get(focus);
+        if(!currentRoom.duo||members?.length!==2){
+            manager.open(focus);
+            return notify(currentRoom.duo?'本厅还没有可用配对，请先加入 User 和 Char。':'请在展厅列表选择要打开的双人厅。');
         }
-        stopTour();album.open(members,pairConfig(members));
-    });
+        stopTour(true);
+        if(currentRoom.albumFocus!==focus){currentRoom.albumFocus=focus;save()}
+        const choices=shelfPairs(groups,focus);
+        album.open(members,pairConfig(members),{
+            title:currentRoom.title,focus,choices,
+            select(id){
+                if(currentRoom!==room()||!groups.has(id)||!album.isOpen())return;
+                focus=id;paint();openShelf();
+            }
+        });
+    }
+    const book=button('纪念册',openShelf);
     stage.querySelector('.stage-top').append(button('纪念册',()=>{settings.gallery=true;save();refresh();book.click()}));book.hidden=true;strip.insertBefore(book,manager.sound);
     const scenery=el('div',null,'hall-scenery'),veil=el('div',null,'hall-veil');
     hall.append(scenery,veil);
@@ -361,7 +379,10 @@ export function gallery({getContext,stage,win,el,button,settings,save,entries:us
             focus='';label.textContent='暂未布展';number.textContent='0 / 0';
             prev.disabled=next.disabled=play.disabled=true;schedule();return;
         }
-        if(!ids.includes(focus))focus=!Array.isArray(room().order)&&ids.includes(current())?current():ids[0];
+        if(!ids.includes(focus)){
+            const saved=room().duo?room().albumFocus:null;
+            focus=ids.includes(saved)?saved:!Array.isArray(room().order)&&ids.includes(current())?current():ids[0];
+        }
         paint();
     }
     return {refresh,stopMusic:manager.stop,recorded:album.recorded,mailChanged:album.changed};

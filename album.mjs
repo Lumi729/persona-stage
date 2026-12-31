@@ -3,6 +3,15 @@ import {lorePicker} from './bindings.mjs';
 import {daysTogether,localDay,promptFor,moodOf} from './journal.mjs?v=0428';
 import {isChar,pairKey} from './rooms.mjs?v=0411';
 
+export async function chatFiles(c,avatar,fetcher=fetch){
+    if(!avatar||!c.characters.some(ch=>ch?.avatar===avatar))throw Error('未找到角色卡');
+    const response=await fetcher('/api/characters/chats',{method:'POST',headers:c.getRequestHeaders(),
+        body:JSON.stringify({avatar_url:avatar,simple:true})});
+    if(!response.ok)throw Error('无法获取存档');
+    const data=await response.json();
+    if(!data||data.error)throw Error('未找到存档目录');
+    return [...new Set(Object.values(data).map(v=>v?.file_name?.replace(/\.jsonl$/i,'')).filter(Boolean))].reverse();
+}
 export function correspondents(members){
     if(members?.length!==2||members.filter(isChar).length!==1)return null;
     return {user:members.find(x=>!isChar(x)),avatar:members.find(isChar).slice(5)};
@@ -100,7 +109,9 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         clear();album.hidden=true;key='';members=[];scene={};
         for(const child of hall.children)if(child!==album)child.inert=false;
     }
-    function open(pair,cfg){
+    let hallScope;
+    function open(pair,cfg,scope){
+        hallScope=scope;
         if(pair?.length!==2)return;
         members=[...pair];key=pairKey(pair);scene=cfg;index=0;
         title.textContent=members.map(name).join(' × ');
@@ -114,6 +125,17 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         clear();tab=-1;key=pairId;bound='';tabs.hidden=backShelf.hidden=true;
         const token=version,pair=correspondents(members);
         title.textContent=members.map(name).join(' × ');
+        if(hallScope){
+            const scope=hallScope,picker=el('select');
+            picker.setAttribute('aria-label','本厅配对');
+            for(const choice of scope.choices){
+                const text=choice.members.map(id=>(isChar(id)?'Char · ':'User · ')+name(id)).join(' × ');
+                picker.add(new Option(text,choice.id));
+            }
+            picker.value=scope.focus;
+            picker.onchange=()=>{if(token===version)scope.select(picker.value)};
+            page.append(field(scope.title+' · 本厅配对',picker));
+        }
         const openBook=book=>{
             key=book.id;bound=book.chat;
             if(settings.mailBook!==(bound?book.id:'')){settings.mailBook=bound?book.id:'';save()}
@@ -144,29 +166,36 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         const draft=el('details'),label=el('input'),select=el('select'),hint=info('');
         label.placeholder='给这本纪念册起名';label.maxLength=60;
         draft.append(el('summary','＋ 新建纪念册'),field('书名',label));
-        const known=new Set();
-        function option(id){
-            if(!id||known.has(id))return;
-            known.add(id);select.add(new Option(id,id));
-        }
+        let loading=false;
         if(pair){
-            draft.append(field('绑定聊天存档',select),hint);
             const c=getContext(),card=c.characters.find(x=>x?.avatar===pair.avatar);
-            option(card?.chat);
-            for(const box of mailboxList())option(box.chat);
-            draft.ontoggle=async()=>{
-                if(!draft.open)return;
-                hint.textContent='正在读取该角色的聊天列表…';
+            select.disabled=true;
+            draft.append(field('绑定聊天存档 · '+(card?.name||pair.avatar),select),hint);
+            const reload=button('刷新存档',load);
+            draft.append(reload);
+            let loaded=false;
+            async function load(){
+                if(loading||token!==version)return;
+                loading=true;reload.disabled=true;select.disabled=true;
+                const previous=select.value;
+                select.replaceChildren();hint.textContent='正在读取 '+pair.avatar+' 的存档…';
                 try{
-                    const r=await fetch('/api/characters/chats',{method:'POST',headers:c.getRequestHeaders(),body:JSON.stringify({avatar_url:pair.avatar})});
-                    if(!r.ok)throw Error();
-                    for(const rec of Object.values(await r.json()))option(rec?.file_name?.replace(/\.jsonl$/i,''));
-                    hint.textContent='请选择属于这对人物的聊天。每个聊天单独成册。';
-                }catch{hint.textContent='未能获取完整列表，仍可选已知聊天。'}
-            };
+                    const files=await chatFiles(c,pair.avatar);
+                    if(token!==version)return;
+                    select.add(new Option('请选择存档',''));
+                    for(const file of files)select.add(new Option(file,file));
+                    select.value=files.includes(previous)?previous:files.length===1?files[0]:'';
+                    select.disabled=!files.length;loaded=true;
+                    hint.textContent=files.length?'仅列出这张角色卡的存档。若同一角色有多个 User，请选择对应的聊天。':'这张角色卡还没有聊天存档。';
+                }catch{
+                    if(token===version)hint.textContent='无法读取这张角色卡的存档，请点刷新存档重试。';
+                }finally{loading=false;reload.disabled=false}
+            }
+            draft.ontoggle=()=>{if(draft.open&&!loaded)return load()};
         }
         draft.append(button('创建并打开',()=>{
             if(token!==version)return;
+            if(pair&&(loading||select.disabled))return notify('请等本厅角色的聊天存档加载完成。');
             const chat=pair?select.value:'';
             if(pair&&!chat)return notify('请先选择聊天存档');
             if(chat&&books.some(b=>b.chat===chat))return notify('这个聊天已在书架上。');
