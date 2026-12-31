@@ -18,3 +18,13 @@ test('drag relative to hall and pinch around midpoint with size limits',()=>{
         assert.deepEqual(next,{...moved,size});
     }
 });
+
+test('plate art and independent typography survive movement and swapping',()=>{
+    const initial=plaqueState({},['a','b']);
+    const letters={姓名:{font:'宋体',px:24,color:'#aa1133'},编号:{px:9}};
+    const room={plateLayouts:{[initial.key]:{art:'image',letters}}};
+    const state=dragPlate(plaqueState(room,['b','a']),[{x:1,y:1}],[{x:3,y:2}],100,100);
+    assert.equal(state.art,'image');
+    assert.deepEqual(state.letters,letters);
+    assert.deepEqual(plaqueState(room,['a']).letters,{});
+});

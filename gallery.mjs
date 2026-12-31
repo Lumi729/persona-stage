@@ -1,4 +1,4 @@
-import {plateEditor} from './plaque.mjs';
+import {plateEditor} from './plaque.mjs?v=0422';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0420';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
@@ -53,7 +53,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     const layoutButton=button('画框',()=>pose.layout());
     layoutButton.title='画框布局 · 拖动、缩放、旋转与双框间距';
     scaleButton.title='调整框内图片';
-    const plate=plateEditor({hall,plaque,room,button,el,save,pause(){
+    const plate=plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque,room,button,el,save,pause(){
         pose.close();drag=null;clearTimeout(timer);
     },resume:schedule});
     scaleButton.hidden=layoutButton.hidden=true;strip.append(plate.entry,scaleButton,layoutButton);
