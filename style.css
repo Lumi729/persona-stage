@@ -420,3 +420,8 @@
 .ql-art-editor :is(input,textarea){display:block;min-width:0;width:100%;font-size:16px}
 .ql-art-editor .meow-editor-position{display:flex;gap:8px}
 .ql-art-editor .meow-editor-actions{position:sticky;bottom:-14px;background:#fff9f6;padding:6px 0}
+.closet-art .ql-art-view,.closet-art .ql-art-editor{font:14px/1.55 system-ui,sans-serif;color:#463349;letter-spacing:normal}
+.window .closet-art :is(.ql-art-view,.ql-art-editor) button{min-height:38px;padding:7px 12px;border-radius:18px;margin:4px 3px 4px 0;color:#50364a;background:#fff1f5;border:1px solid #dfbdca;white-space:normal}
+.window .closet-art .ql-art-nav button{padding:6px 8px;min-width:0;font-size:13px}
+.window .closet-art .ql-art-view .hint{color:#77566a}
+.window .closet-art .ql-art-editor :is(input,textarea){background:white;color:#342639;border:1px solid #dbbfca;border-radius:10px;padding:8px}

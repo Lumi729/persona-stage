@@ -1,3 +1,4 @@
+import {artParams} from './art-view.mjs?v=0432';
 import {lorePicker} from './bindings.mjs';
 // Only import the installed Meow's stateless modules. Never load its entry point.
 export async function loadMeow(){
@@ -64,7 +65,7 @@ export async function applyReferences(api,payload,advanced,list,route,signal){
     api.applyTools(payload.direct,{vibes,references});
 }
 
-export function openFitting({id,current,active,getContext,displayName,profile,dataFor,body,el,button,showPanel,back,remaining,store,wear,seed}){
+export function openFitting({id,current,active,getContext,displayName,profile,dataFor,body,el,button,showPanel,back,remaining,store,wear,seed,view}){
     showPanel('千梨镜 · 试衣间');
     const wrap=el('div',null,'fitting');body.append(wrap);
     const note=el('p','正在读取猫猫星绘…','hint');note.setAttribute('role','status');
@@ -211,10 +212,17 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
                 if(blob.size>8*1024*1024)throw Error('图片超过衣柜 8 MB 限制。');
                 const bitmap=await createImageBitmap(blob);bitmap.close();check();
                 const title=(name.value.trim()||'新穿搭')+(batch.length>1?' · '+(i+1):'');
-                const item=await store(blob,{name:title,description:outfit.value,positive:scenes[i].prompt,negative:scenes[i].negative_prompt,characters:scenes[i].characters},check);
+                const item=await store(blob,{name:title,description:outfit.value,positive:scenes[i].prompt,negative:scenes[i].negative_prompt,characters:scenes[i].characters,
+                    art:{payload:artParams(payload),original:scenes[i],title:scenes[i].title||title,memory:outfit.value,
+                        excerpt:seed?.direct?'':parts.filter(p=>p.selected).map(p=>p.text).join('\n'),
+                        tag:seed?.direct?'现有 Tags':tagProfiles.find(v=>v.id===tag.value)?.name||'猫猫当前预设',draw:profile?.name||config.model}},check);
                 paint.disabled=true;
                 check();const image=el('img',null,'outfit-preview');image.src=src;image.alt=title;
-                results.prepend(image,button('试穿 · '+title,()=>wear(item.id)));
+                if(view){
+                    image.onclick=()=>{if(!controller)view(item.image)};
+                    image.style.cursor='zoom-in';
+                }
+                results.prepend(image,button('试穿 · '+title,()=>wear(item.id)),...(view?[button('大图与猫猫工具',()=>{if(!controller)view(item.image)})]:[]));
                 results.scrollIntoView({block:'nearest'});
             }
             note.textContent='已存入衣橱，点试穿即可展示。';paint.disabled=true;

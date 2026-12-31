@@ -18,11 +18,25 @@ export function parsePackage(raw){if(!raw||raw.format!=='persona-stage'||raw.ver
 
 
 // Wardrobes belong to a persona ID, never to a display name.
+function cleanArt(art){
+ if(!art||typeof art!=='object')return;
+ const payload={};
+ for(const k of ['prompt','negative_prompt','seed','model','width','height','steps','scale','sampler','scheduler','cfg_rescale']){
+  const v=art.payload?.[k];
+  if(typeof v==='string'||Number.isFinite(v))payload[k]=typeof v==='string'?str(v,40000):v;
+ }
+ const original=art.original;
+ return {payload,tag:str(art.tag,160),draw:str(art.draw,160),title:str(art.title,200),excerpt:str(art.excerpt,16000),memory:str(art.memory,20000),full_prompt:art.full_prompt===true,
+  original:original?{prompt:str(original.prompt,20000),negative_prompt:str(original.negative_prompt,20000),characters:cleanCharacters(original.characters)}:null};
+}
+function cleanCharacters(list){
+ return Array.isArray(list)?list.slice(0,6).filter(c=>c?.prompt).map(c=>({name:str(c.name,80),prompt:str(c.prompt,8000),negative_prompt:str(c.negative_prompt,8000),x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5})):[];
+}
 export function cleanOutfit(x={}) {
  if (!x || typeof x !== 'object') x={};
  const pose=cleanProfile(x);
  return {id:str(x.id,150),name:str(x.name,100)||'未命名穿搭',description:str(x.description,20000),positive:str(x.positive,20000),negative:str(x.negative,20000),
- characters:Array.isArray(x.characters)?x.characters.slice(0,6).filter(c=>c?.prompt).map(c=>({name:str(c.name,80),prompt:str(c.prompt,8000),negative_prompt:str(c.negative_prompt,8000),x:c.x,y:c.y})):[],image:str(x.image,150),scale:pose.scale,offsetX:pose.offsetX,offsetY:pose.offsetY,mirror:pose.mirror,fit:pose.fit};
+ ...(x.art?{art:cleanArt(x.art)}:{}),characters:cleanCharacters(x.characters),image:str(x.image,150),scale:pose.scale,offsetX:pose.offsetX,offsetY:pose.offsetY,mirror:pose.mirror,fit:pose.fit};
 }
 export function cleanWardrobe(x={}) {
  if (!x || typeof x !== 'object') x={};

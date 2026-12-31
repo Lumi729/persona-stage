@@ -70,13 +70,16 @@ export async function currentPreview(ext){
     const scene=entry.scene|| (payload.prompt?{title:entry.title,prompt:payload.prompt,negative_prompt:payload.negative_prompt||'',full_prompt:true}:null);
     return {blob,scene,payload};
 }
-export function mountPictures({getContext,collect,item,images,el,button,info,picture,coverButton,remove,redraw,save,valid,stop,readAsset,notify}){
+export function mountPictures({standalone,onClose,getContext,collect,item,images,el,button,info,picture,coverButton,remove,redraw,save,valid,stop,readAsset,notify}){
     const viewer=el('dialog',null,'ql-art-view');
     images.after(viewer);
     let active,working=false;
     const ids=()=>item.illustrations||[];
     const check=id=>{if(!valid()||!ids().includes(id))throw Error('回忆或图片已变化，请重新打开。')};
-    const report=e=>notify(e.message||'图片操作失败');
+    const report=e=>{
+        const msg=e.message||'图片操作失败';
+        if(viewer.open)viewer.querySelector('.ql-art-nav')?.after(info(msg));else notify(msg);
+    };
     function move(n){
         if(!working&&ids().length)open(ids()[(ids().indexOf(active)+n+ids().length)%ids().length]);
     }
@@ -84,7 +87,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
     viewer.oncancel=e=>{if(working)e.preventDefault()};
     let url,seq=0;
     function release(){seq++;if(url)URL.revokeObjectURL(url);url=null}
-    viewer.onclose=()=>{if(!viewer.open){release();viewer.replaceChildren()}};
+    viewer.onclose=()=>{if(!viewer.open){release();viewer.replaceChildren();onClose?.()}};
     async function run(id,fromEditor=false){
         check(id);
         if(working)throw Error('正在绘图，请稍候。');
@@ -101,7 +104,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
                 display();
                 const next=ids().at(-1);
                 if(fromEditor)setTimeout(()=>{if(valid())open(next)},0);
-                else open(next);
+                else {working=false;await open(next)}
             }
         }finally{working=false;status.remove();cancel.remove()}
     }
@@ -117,7 +120,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
             const editor=mountTagEditor({createElement:t=>document.createElement(t),body:{append(node){modal=node;node.id='';node.className='ql-art-editor';images.after(node)}}});
             modal.onclose=()=>modal.remove();
             editor.open({scene,onStop:stop,onSave:async result=>{
-                check(id);saveScene(item,id,result);save();
+                check(id);const edited=saveScene(item,id,result);save(edited);
                 if(!viewer.open)display();
                 else viewer.querySelector('strong').textContent=result.title;
             },onRedraw:()=>run(id,true)});
@@ -146,7 +149,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
         const original=Object.hasOwn(row||{},'original')?row.original:row?.scene;
         params.append(el('pre',p.prompt?JSON.stringify(p,null,2):'旧图没有记录完整绘图参数。'));
         if(original)params.append(el('pre',JSON.stringify(original,null,2)));
-        source.append(el('summary','查看回忆与引用原文'),el('pre',[row?.memory||item.text,row?.excerpt||item.excerpt].filter(Boolean).join('\n\n')));
+        source.append(el('summary',standalone?'穿搭描述与引用原文':'查看回忆与引用原文'),el('pre',[row?.memory||item.text,row?.excerpt||item.excerpt].filter(Boolean).join('\n\n')));
         img.alt=item.title;frame.append(img);
         img.onclick=()=>frame.classList.toggle('zoom');
         let start;
@@ -165,7 +168,8 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
         if(seq!==ticket||!viewer.open||!valid())return;
         if(!blob){frame.replaceChildren(info('本机找不到原图。'));return}
         img.src=url=URL.createObjectURL(blob);
-        const link=el('a','下载 PNG');link.href=url;link.download='千梨镜-'+(p.seed??ids().indexOf(id)+1)+'.png';bar.prepend(link);
+        const ext=({'image/jpeg':'jpg','image/webp':'webp'})[blob.type]||'png';
+        const link=el('a','下载 '+ext.toUpperCase());link.href=url;link.download='千梨镜-'+(p.seed??ids().indexOf(id)+1)+'.'+ext;bar.prepend(link);
         for(const tool of toolsForArt)use.append(button(tool[1],async()=>{
             try{
                 const before=getContext().extensionSettings.meow_preview?.draw;
@@ -194,6 +198,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
         }));
     }
     function display(){
+        if(standalone)return;
         images.replaceChildren();
         for(const id of ids()){
             const mat=el('div',null,'book-print'),thumb=button('',()=>open(id));
@@ -202,5 +207,7 @@ export function mountPictures({getContext,collect,item,images,el,button,info,pic
         }
     }
     display();
+    display.open=open;
+    display.close=()=>{release();viewer.close();viewer.remove()};
     return display;
 }
