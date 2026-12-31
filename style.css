@@ -241,3 +241,11 @@
 .book-page :is(article,details) p{white-space:pre-wrap;line-height:1.9}
 .book-print{padding:8px;background:#fffefa;box-shadow:0 3px 9px #53372121;margin:12px 2px}
 .book-print img{display:block;width:100%;max-height:40dvh;object-fit:contain}
+.window .keepsake .book-tabs{gap:4px}
+.window .keepsake .book-tabs button{padding-inline:4px}
+.book-page .love-days{display:block;text-align:center;font-size:19px;letter-spacing:.06em;color:#8c4546;padding:14px 0}
+.love-feed{border-left:1px solid #be8d61;margin:16px 0 0 6px;padding-left:13px}
+.love-feed article{position:relative}
+.love-feed article:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#ae6f56;top:16px;left:-18.5px;box-shadow:0 0 0 3px #f9efde}
+.love-feed small{display:block;color:#8a5747;margin:4px 0}
+.book-page button+button{margin-left:4px}

@@ -1,3 +1,4 @@
+import {daysTogether,localDay,promptFor} from './journal.mjs';
 import {isChar,pairKey} from './rooms.mjs?v=0411';
 
 export function correspondents(members){
@@ -16,7 +17,7 @@ export function mailboxes(members,letters){
     }
     return result;
 }
-export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,done}){
+export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,done}){
     const album=el('section',null,'keepsake'),title=el('strong'),tabs=el('div',null,'book-tabs'),page=el('div',null,'book-page');
     const header=el('div',null,'book-heading');
     header.append(title,button('回展厅',()=>{close();done()}));
@@ -57,9 +58,9 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
     function show(n){
         clear();tab=n;
         [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)));
-        if(n===0)photos();else if(n===1)dates();else letters();
+        if(n===0)photos();else if(n===1)dates();else if(n===2)letters();else if(n===3)timeline();else scan();
     }
-    for(const [i,label] of ['相册','纪念日','书信'].entries())tabs.append(button(label,()=>show(i)));
+    for(const [i,label] of ['相册','纪念日','书信','时间轴'].entries())tabs.append(button(label,()=>show(i)));
     async function picture(asset,container){
         const token=version,placeholder=info('正在翻开照片…');container.append(placeholder);
         const blob=await readAsset(asset).catch(()=>null);
@@ -67,6 +68,112 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         if(!blob){placeholder.textContent='当前浏览器里没有这张照片。';return}
         const img=el('img');img.alt='纪念照片';img.src=URL.createObjectURL(blob);urls.push(img.src);
         img.onerror=()=>img.replaceWith(info('图片无法显示。'));placeholder.replaceWith(img);
+    }
+    function timeline(){
+        const start=dateInput(settings.loveStarts?.[key]),counter=el('strong',null,'love-days');
+        start.value=settings.loveStarts?.[key]||'';start.max=localDay();
+        function count(){
+            const days=daysTogether(start.value);
+            counter.textContent=days>0?'我们相爱的第 '+days+' 天':'从哪一天开始，故事有了我们？';
+        }
+        start.onchange=()=>{
+            if(!start.checkValidity()){start.value=settings.loveStarts?.[key]||'';return notify('起始日不能晚于今天。')}
+            settings.loveStarts??={};settings.loveStarts[key]=start.value;save();count();
+        };
+        count();page.append(counter,field('相爱起始日 · 当天算第 1 天',start));
+        if(correspondents(members)&&journal)page.append(button('整理聊天 · 自动续记',()=>show(4)));
+        const records=[...data()];
+        for(const box of mailboxes(members,settings.letters))for(const item of box.mail)records.push({...item,type:'mail',chat:box.chat});
+        records.sort((a,b)=>localDay(b.date).localeCompare(localDay(a.date)));
+        const feed=el('div',null,'love-feed');page.append(feed);
+        if(!records.length)feed.append(info('第一段回忆，等你写下。'));
+        let cursor=0;
+        function more(){
+            const end=Math.min(records.length,cursor+12);
+            for(;cursor<end;cursor++){
+                const item=records[cursor],card=el('article');
+                const category={moment:'聊天拾光',date:'纪念日',letter:'手写信',mail:'羁绊来信',photo:'照片'}[item.type];
+                card.append(el('small',localDay(item.date)+' · '+category+(item.undated?'（整理日）':'')));
+                if(item.type==='photo'){
+                    const mat=el('div',null,'book-print');card.append(mat);picture(item.asset,mat);
+                }
+                if(item.type==='letter'||item.type==='mail')card.append(paper(item,item.chat|| (item.from?name(item.from):'来信')));
+                else if(item.type==='moment'){
+                    card.append(el('strong',item.title),el('p',item.text),el('small','AI 整理 · '+JSON.parse(item.source)[2]+' · 第 '+item.at+' 条'));
+                    const edit=button('修订',()=>{
+                        const title=el('input'),text=el('textarea'),day=dateInput(item.date);
+                        title.value=item.title;title.maxLength=60;text.value=item.text;text.rows=5;text.maxLength=1500;
+                        card.replaceChildren(day,title,text,button('保存',()=>{
+                            if(!day.value||!text.value.trim())return;
+                            Object.assign(item,{title:title.value.trim(),text:text.value.trim(),date:day.value,undated:false});save();show(3);
+                        }),button('取消',()=>show(3)));
+                    });
+                    card.append(el('div'));card.append(edit,button('移除',()=>remove(item)));
+                }else if(item.text)card.append(el('p',item.text));
+                feed.append(card);
+            }
+            if(cursor<records.length){
+                const next=button('更早的回忆',()=>{next.remove();more()});feed.append(next);
+            }
+        }
+        more();
+    }
+    function scan(){
+        const target=journal.identity(),albumKey=key,token=version;
+        page.append(button('‹ 返回时间轴',()=>show(3)),info('只处理当前单聊的可见消息正文。发送到酒馆当前 API，可能消耗额度。AI 摘要可在时间轴修订或删除。'));
+        const pair=correspondents(members);
+        for(const [k,cfg] of Object.entries(settings.journalChats||{})){
+            if(!cfg.auto)continue;
+            const [u,a,chat]=JSON.parse(k);if(u!==pair?.user||a!==pair?.avatar)continue;
+            page.append(button('关闭续记 · '+chat,()=>{journal.disable(k);show(4)}));
+        }
+        if(!target||target.album!==key){
+            page.append(info('请先在酒馆选用这对的 User，并打开对应角色的单人聊天。'));return;
+        }
+        const total=journal.size();
+        page.append(el('h4',target.chat+' · 共 '+total+' 条'));
+        if(!journal.state(target.key)?.auto){
+            page.append(button('开启本聊天自动续记',()=>{
+                if(!confirm('仅为当前 User 和角色的这条聊天开启。今后每次角色回复完成，会自动将新增对话正文发送给酒馆届时使用的 API，可能持续计费。刷新后仍生效，可随时关闭。继续吗？'))return;
+                try{journal.enable(target);show(4)}catch(e){notify(e.message)}
+            }));
+        }
+        if(journal.busy()){
+            page.append(info('正在整理聊天…'),button('停止整理',()=>{journal.stop();notify('已请求停止，发出的请求仍可能计费。')}),button('刷新状态',()=>show(4)));return;
+        }
+        if(!total)return;
+        const from=el('input'),to=el('input'),preview=el('div');
+        for(const input of [from,to]){input.type='number';input.min=1;input.max=total;input.required=true;input.oninput=()=>preview.replaceChildren()}
+        from.value=Math.max(1,total-49);to.value=total;
+        page.append(info('默认最近 50 条。可选全部或指定起止编号，已整理且未变化的消息会跳过。'),
+            field('从第几条开始',from),field('到第几条结束',to),
+            button('全部聊天',()=>{from.value=1;to.value=total;preview.replaceChildren()}),
+            button('预览发送内容',()=>{
+                if(!from.checkValidity()||!to.checkValidity()||+from.value>+to.value)return notify('请检查消息编号。');
+                let job;
+                try{job=journal.plan(albumKey,+from.value-1,+to.value)}catch(e){return notify(e.message)}
+                if(job.target.key!==target.key)return notify('聊天已切换，请重新打开。');
+                preview.replaceChildren();
+                if(!job.parts.length){preview.append(info('这个范围没有待整理的消息。'));return}
+                const status=info('预计调用 '+job.parts.length+' 次，展开查看每批内容。');
+                const run=button('开始整理',async()=>{
+                    if(!confirm('将预览中的内容分 '+job.parts.length+' 批发送给酒馆当前 API，可能消耗额度。要继续吗？'))return;
+                    run.disabled=true;from.disabled=to.disabled=true;
+                    const stop=button('停止',()=>{journal.stop();stop.disabled=true;status.textContent='已请求停止，发出的请求仍可能计费。'});
+                    preview.prepend(stop);
+                    try{
+                        const added=await journal.run(job,(i,n)=>status.textContent='正在整理 '+i+' / '+n);
+                        notify('已收录 '+added+' 个瞬间。');
+                        if(version===token)show(3);
+                    }catch(e){notify(e.message);if(version===token)show(4)}
+                });
+                preview.append(status,run);
+                for(const [i,batch] of job.parts.entries()){
+                    const fold=el('details');fold.append(el('summary','第 '+(i+1)+' 批 · '+(batch[0].i+1)+' – '+(batch.at(-1).i+1)));
+                    fold.ontoggle=()=>{if(fold.open&&fold.children.length===1)fold.append(el('p',promptFor(batch)))};
+                    preview.append(fold);
+                }
+            }),preview);
     }
     function photos(){
         const file=el('input'),upload=button('＋ 上传照片',()=>file.click());
@@ -140,7 +247,9 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         }));
         for(const item of data().filter(x=>x.type==='letter'))page.append(paper(item,name(item.from)+' · '+new Date(item.date).toLocaleString(),true));
     }
-    return {open,close,isOpen:()=>!album.hidden,changed:()=>{if(!album.hidden&&tab===2){
+    return {open,close,recorded:target=>{
+        if(!album.hidden&&key===target&&tab===3&&!page.querySelector('textarea'))show(3);
+    },isOpen:()=>!album.hidden,changed:()=>{if(!album.hidden&&tab===2){
         const draft=page.querySelector('textarea'),from=page.querySelector('select');
         const value=draft?.value,author=from?.value;show(2);
         if(value)page.querySelector('textarea').value=value;
