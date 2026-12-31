@@ -28,6 +28,11 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
     top.insertBefore(arrange,play);
     editor.hidden=true;hall.append(editor);
     let draft=[],automatic=false;
+    const cancelSort=bindSort(list,(id,destination)=>{
+        const scroll=list.scrollTop;
+        draft=relocate(draft,id,draft.indexOf(destination));automatic=false;
+        drawList();list.scrollTop=scroll;
+    });
     const allIds=()=>entries().map(x=>x.id);
     function openEditor(){
         clearTimeout(timer);draft=ids.slice();automatic=!Array.isArray(settings.galleryOrder);
@@ -35,10 +40,12 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         for(const node of [top,wall,foot])node.inert=true;
     }
     function closeEditor(){
+        cancelSort();
         editor.hidden=true;list.replaceChildren();
         for(const node of [top,wall,foot])node.inert=false;
     }
     function drawList(){
+        cancelSort();
         const selected=new Set(draft),query=search.value.trim().toLowerCase();
         count.textContent=automatic?'全部 · 自动收录':'已选 '+draft.length+' 幅';
         const rows=[],available=allIds().filter(id=>!selected.has(id));
@@ -47,13 +54,15 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
             const title=name(id),chosen=selected.has(id);
             if(query&&!((title+' '+id).toLowerCase().includes(query)))continue;
             const row=el('div',null,'art-row'),pick=el('label'),box=el('input'),img=el('img');
-            img.alt='';img.loading='lazy';img.src=thumbnail(id)||'/User%20Avatars/'+encodeURIComponent(id);
+            img.draggable=false;img.alt='';img.loading='lazy';img.src=thumbnail(id)||'/User%20Avatars/'+encodeURIComponent(id);
             box.type='checkbox';box.checked=chosen;
             box.onchange=()=>{
                 automatic=false;draft=box.checked?[...draft,id]:draft.filter(x=>x!==id);drawList();
             };
             pick.append(box,img,el('span',title));row.append(pick);
             if(chosen){
+                row.classList.add('sortable');
+                pick.insertBefore(el('span','⠿','art-grip'),img);
                 const jump=button(String(i+1),()=>{
                     const input=el('input');input.type='number';input.min=1;input.max=draft.length;input.value=i+1;
                     input.setAttribute('aria-label','目标序号');jump.replaceWith(input);
@@ -87,7 +96,7 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         else settings.galleryOrder=exhibition(allIds(),draft);
         focus=draft[0]||'';save();closeEditor();refresh();
     }));
-    editor.append(count,search,tools,el('small','勾选加入展厅 · 点序号改位置，或用箭头微调'),list,actions);
+    editor.append(count,search,tools,el('small','长按头像或名字拖动排序 · 点序号可直接改位置'),list,actions);
     function dispose(c){c.dead=true;c.frame.remove();if(c.url)URL.revokeObjectURL(c.url)}
     function clear(){clearTimeout(timer);drag=null;cards.forEach(dispose);cards=[]}
     function leave(id){settings.gallery=false;save();auto=false;refresh();if(id)select(id)}
@@ -164,4 +173,99 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         paint();
     }
     return {refresh};
+}
+
+// Keep native scrolling until a stationary hold. Touch listeners are registered
+// before the gesture so the first move after the hold can cancel scrolling.
+export function bindSort(list,drop){
+    let hold,blockClick=false;
+    function mark(row,cls){
+        if(hold.mark===row&&hold.cls===cls)return;
+        if(hold.mark)hold.mark.classList.remove(hold.cls);
+        hold.mark=row;hold.cls=cls;
+        if(row)row.classList.add(cls);
+    }
+    function update(){
+        const h=hold,rect=list.getBoundingClientRect();
+        const scroll=list.scrollTop-h.scroll;
+        const y=Math.max(rect.top,Math.min(rect.bottom,h.y));
+        const dy=y-h.start+scroll;
+        h.row.style.transform='translateY('+dy+'px)';
+        const center=h.mid+dy;
+        let index=h.from;
+        while(index<h.rows.length-1&&center>=h.centers[index+1])index++;
+        while(index>0&&center<=h.centers[index-1])index--;
+        h.to=index;
+        mark(index===h.from?null:h.rows[index],index>h.from?'drop-after':'drop-before');
+    }
+    function tick(){
+        const h=hold;if(!h?.active)return;
+        const r=list.getBoundingClientRect(),edge=Math.min(46,r.height/4);
+        const speed=Math.max(-12,Math.min(12,Math.max(0,h.y-r.bottom+edge)/4-Math.max(0,r.top+edge-h.y)/4));
+        if(speed&&h.moved){
+            const old=list.scrollTop;
+            list.scrollTop=Math.max(0,Math.min(h.limit,old+speed));
+            if(old!==list.scrollTop)update();
+        }
+        h.frame=requestAnimationFrame(tick);
+    }
+    function finish(commit=false){
+        const h=hold;if(!h)return;
+        clearTimeout(h.timer);
+        if(h.active){
+            cancelAnimationFrame(h.frame);mark(null,'');
+            h.row.classList.remove('lifting');h.row.style.removeProperty('transform');
+            blockClick=true;
+        }
+        hold=null;
+        if(h.capture?.hasPointerCapture?.(h.id))h.capture.releasePointerCapture(h.id);
+        if(commit&&h.active&&h.from!==h.to)drop(h.row.dataset.id,h.rows[h.to].dataset.id);
+    }
+    function start(target,point,id,mouse){
+        finish();blockClick=false;
+        const row=target.closest('.sortable');
+        if(!row||target.closest('button,input'))return;
+        const h=hold={row,id,mouse,x:point.clientX,start:point.clientY,y:point.clientY,scroll:list.scrollTop};
+        h.timer=setTimeout(()=>{
+            if(!row.isConnected||list.scrollTop!==h.scroll)return finish();
+            h.rows=[...list.querySelectorAll('.sortable')];
+            h.from=h.to=h.rows.indexOf(row);
+            if(h.rows.length<2||h.from<0)return finish();
+            h.centers=h.rows.map(r=>{const b=r.getBoundingClientRect();return b.top+b.height/2});
+            h.mid=h.centers[h.from];h.limit=Math.max(0,list.scrollHeight-list.clientHeight);
+            h.active=true;row.classList.add('lifting');tick();
+        },400);
+    }
+    function move(p){
+        const h=hold;
+        if(!h.active){if(Math.hypot(p.clientX-h.x,p.clientY-h.start)>8)finish();return}
+        h.y=p.clientY;h.moved=true;update();
+    }
+    list.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1)return finish();
+        const p=e.touches[0];start(e.target,p,p.identifier,false);
+    },{passive:true});
+    list.addEventListener('touchmove',e=>{
+        if(!hold||hold.mouse)return;
+        if(e.touches.length!==1||e.touches[0].identifier!==hold.id)return finish();
+        if(hold.active){if(!e.cancelable)return finish();e.preventDefault()}
+        move(e.touches[0]);
+    },{passive:false});
+    list.addEventListener('touchend',e=>{
+        if(!hold||hold.mouse)return;
+        if(hold.active&&e.cancelable)e.preventDefault();
+        finish(true);
+    },{passive:false});
+    list.ontouchcancel=()=>finish();
+    list.onpointerdown=e=>{
+        if(e.pointerType==='touch'||e.button!==0)return;
+        start(e.target,e,e.pointerId,true);
+        if(hold){hold.capture=e.target;e.target.setPointerCapture(e.pointerId)}
+    };
+    list.onpointermove=e=>{if(hold?.mouse&&hold.id===e.pointerId)move(e)};
+    list.onpointerup=e=>{if(hold?.mouse&&hold.id===e.pointerId)finish(true)};
+    list.onpointercancel=list.onlostpointercapture=e=>{if(hold?.mouse&&hold.id===e.pointerId)finish()};
+    list.oncontextmenu=e=>{if(e.target.closest('.sortable'))e.preventDefault()};
+    list.addEventListener('click',e=>{if(blockClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();blockClick=false}},true);
+    return ()=>finish();
 }

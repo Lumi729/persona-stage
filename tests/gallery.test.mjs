@@ -34,3 +34,31 @@ test('moving works both directions without changing the saved order, then wraps'
  assert.equal(neighbors(draft,2)[3].id,'c');
  assert.equal(saved[0],'a');
 });
+import {bindSort} from '../gallery.mjs';
+test('quick scroll, long hold, edge scroll and cancelled drag',async t=>{
+ const handlers={},drops=[];
+ let frame;
+ const old=[globalThis.requestAnimationFrame,globalThis.cancelAnimationFrame];
+ globalThis.requestAnimationFrame=fn=>{frame=fn;return 1};
+ globalThis.cancelAnimationFrame=()=>{frame=null};
+ t.after(()=>{[globalThis.requestAnimationFrame,globalThis.cancelAnimationFrame]=old});
+ const rows=['a','b','c','d'].map((id,i)=>({
+    dataset:{id},isConnected:true,style:{removeProperty(){}},
+    classList:{add(){},remove(){}},closest(s){return s==='.sortable'?this:null},
+    getBoundingClientRect:()=>({top:i*50,height:50})
+ }));
+ const list={scrollTop:0,clientHeight:100,scrollHeight:200,
+    getBoundingClientRect:()=>({top:0,bottom:100,height:100}),
+    querySelectorAll:()=>rows,addEventListener:(k,f)=>handlers[k]=f};
+ bindSort(list,(...pair)=>drops.push(pair));
+ const evt=y=>({target:rows[0],touches:[{identifier:1,clientX:0,clientY:y}],cancelable:true,preventDefault(){this.prevented=true}});
+ handlers.touchstart(evt(25));const swipe=evt(80);handlers.touchmove(swipe);handlers.touchend(swipe);
+ assert.equal(swipe.prevented,undefined);assert.deepEqual(drops,[]);
+ handlers.touchstart(evt(25));await new Promise(r=>setTimeout(r,430));
+ const drag=evt(99);handlers.touchmove(drag);assert.ok(drag.prevented);
+ for(let i=0;i<20;i++)frame();
+ assert.equal(list.scrollTop,100);handlers.touchend(drag);
+ assert.deepEqual(drops,[['a','d']]);assert.equal(frame,null);
+ list.scrollTop=0;handlers.touchstart(evt(25));await new Promise(r=>setTimeout(r,430));
+ handlers.touchmove(evt(90));list.ontouchcancel();assert.equal(drops.length,1);assert.equal(frame,null);
+});

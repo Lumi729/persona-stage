@@ -159,3 +159,11 @@
 .curator input[type=number]{width:54px}
 .window .curator button:disabled{opacity:.35}
 .window .curator>div:last-child button:last-child{background:#79493e;color:#fff5db;padding-inline:20px}
+.catalogue{overflow-anchor:none}
+.art-row.sortable{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.art-row.sortable label{cursor:grab}
+.art-row .art-grip{flex:none;font-size:15px;color:#98724a}
+.art-row.sortable.lifting{z-index:3;background:#fff8e8;box-shadow:inset 0 0 0 1px #c39557,0 5px 14px #59321833;border-radius:9px;opacity:.93}
+.art-row.lifting label{cursor:grabbing}
+.art-row.drop-before{box-shadow:inset 0 3px #ab6424}
+.art-row.drop-after{box-shadow:inset 0 -3px #ab6424}
