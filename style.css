@@ -425,3 +425,16 @@
 .window .closet-art .ql-art-nav button{padding:6px 8px;min-width:0;font-size:13px}
 .window .closet-art .ql-art-view .hint{color:#77566a}
 .window .closet-art .ql-art-editor :is(input,textarea){background:white;color:#342639;border:1px solid #dbbfca;border-radius:10px;padding:8px}
+
+/* Move the portrait inside the fixed touch area, independently of breathing. */
+.window .stage .actors .actor{transform:none;touch-action:none;min-height:0}
+.home-surface{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;pointer-events:none;transform:translate(var(--x,0%),var(--y,0%)) scale(var(--scale,1));transform-origin:center}
+.home-surface img{flex:none;max-width:none;max-height:none}
+.actors.duo .actor{overflow:hidden}
+.window .stage.home-adjusting .actor img{animation:none!important}
+.home-adjusting .actor{cursor:move}
+.window .stage>.pose-tray:not([hidden]){flex-wrap:wrap;z-index:8;background:#fff9f3f5;color:#463349}
+.window .stage>.pose-tray button{color:#463349;background:#fffafd;border:1px solid #bea6b7;border-radius:15px}
+.home-pan{display:flex;align-items:center;justify-content:center;gap:5px;flex:1 0 100%;flex-wrap:wrap}
+.window .home-pan button{width:36px;min-height:36px;padding:0;font-size:17px}
+.home-pan span{font-size:11px}
