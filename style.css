@@ -249,3 +249,9 @@
 .love-feed article:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#ae6f56;top:16px;left:-18.5px;box-shadow:0 0 0 3px #f9efde}
 .love-feed small{display:block;color:#8a5747;margin:4px 0}
 .book-page button+button{margin-left:4px}
+.love-feed .mood-chip{display:inline-block;margin-left:7px;padding:1px 8px;color:#883e4e;background:#f7dfde;border:1px solid #efd1bb;border-radius:15px;font-size:12px}
+.moment-art{margin:10px 0}
+.window .keepsake .moment-art button{white-space:normal;margin:4px 3px 4px 0}
+.window .keepsake .moment-art button:first-child,.window .keepsake .moment-draft button:first-of-type{background:#824b46;color:#fff4df}
+.moment-draft{border-top:1px dashed #c8a179;padding-top:5px}
+.moment-art .book-print button{font-size:11px}

@@ -42,7 +42,7 @@ export function picturePayload(api,scene,config,advanced){
         payload.direct=api.directRequest(payload,extra,model);
     return payload;
 }
-async function applyReferences(api,payload,advanced,list,route,signal){
+export async function applyReferences(api,payload,advanced,list,route,signal){
     const state=list.find(x=>x.id==='meow-tools-state')?.state;
     if(!state?.bad)return;
     const vibes=state.vibeOn===false?[]:(state.vibes||[]).filter(v=>v.enabled!==false);

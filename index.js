@@ -1,5 +1,6 @@
-import {createJournal} from './journal.mjs';
-import {gallery} from './gallery.mjs?v=0413';
+import {createIllustrator} from './illustration.mjs';
+import {createJournal} from './journal.mjs?v=0414';
+import {gallery} from './gallery.mjs?v=0414';
 import { setupUpdates } from './updater.mjs';
 import {createMirror} from './mirror.mjs?v=0412';
 import { getContext } from '../../../extensions.js';
@@ -10,7 +11,7 @@ import { setupMobile } from './mobile.mjs?v=046';
 import { createOnlineMusic } from './online-music.mjs';
 const KEY='persona_stage';
 function boot(){if(document.getElementById('persona-stage-host'))return;const context=getContext();if(!context.extensionSettings)return console.error('[千梨镜] 酒馆扩展接口不可用');let settings=context.extensionSettings[KEY];if(!settings||typeof settings!=='object')settings=context.extensionSettings[KEY]={};settings.profiles??={};settings.uid??=crypto.randomUUID();const save=()=>getContext().saveSettingsDebounced();save();
-const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0413',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
+const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0414',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
 
 <section class="window hidden" aria-label="千梨镜"><header><button class="grip" aria-label="拖动展示台">⠿</button><strong>千梨镜</strong><div class="tools"><button class="update-entry">更新</button><button data-action="edit" title="布景编辑">布景</button><button data-action="expand" title="展开或缩小">⛶</button><button data-action="hide" title="收起">－</button></div></header>
 <div class="stage"><div class="backdrop"></div><canvas></canvas><div class="looking"><div class="rim"></div><div class="crest">✧</div><div class="actors"><figure class="actor main"><img alt="当前人设"><figcaption></figcaption></figure><figure class="actor partner hidden"><img alt="同台人设"><figcaption></figcaption></figure></div></div><div class="empty hidden">先在酒馆创建或选择一个 user 人设吧。</div><div class="caption"><h2></h2><p class="quote"></p><p class="lyric"></p></div><div class="stage-top"><label><input class="follow" type="checkbox">跟随当前 user</label><button data-action="reflect" title="镜面与原布景切换">原景</button></div></div>
@@ -116,7 +117,8 @@ function changePose(id,values){const p={...displayProfile(id),...values};if(ward
 const gestureDrafts=new WeakMap();
 const mobile=setupMobile({root,launch,settings,save,show,el,button,notify,getPose:figure=>gestureDrafts.get(figure)?.pose||displayProfile(figure.classList.contains('partner')?partner:current),putPose:(figure,p,commit)=>{const draft=gestureDrafts.get(figure),id=draft?.id||(figure.classList.contains('partner')?partner:current),outfitId=draft?draft.outfitId:wardrobe.active(id)?.id;if(!id)return;if(commit){gestureDrafts.delete(figure);if(outfitId)wardrobe.updatePose(id,poseOnly(p),outfitId);else put(id,{...profile(id),...poseOnly(p)})}else gestureDrafts.set(figure,{id,outfitId,pose:p})}});
 const journal=createJournal({getContext,active,settings,save,notify,changed:key=>museum.recorded(key)});
-const museum=gallery({journal,stage,win,storeAsset,deleteAsset,pauseTheme:()=>{audio.pause();$('[data-action=play]').textContent='♫ 播放主题曲'},el,button,settings,save,entries:()=>personas,current:()=>current,name:displayName,profile:displayProfile,readAsset,visible:()=>opened,notify,
+const illustrator=createIllustrator({getContext,active,profile,settings,save,storeAsset,deleteAsset,notify});
+const museum=gallery({illustrator,journal,stage,win,storeAsset,deleteAsset,pauseTheme:()=>{audio.pause();$('[data-action=play]').textContent='♫ 播放主题曲'},el,button,settings,save,entries:()=>personas,current:()=>current,name:displayName,profile:displayProfile,readAsset,visible:()=>opened,notify,
     write:pair=>{
         const c=getContext();
         if(active()!==pair.user||c.groupId!=null||c.characters?.[c.characterId]?.avatar!==pair.avatar)
@@ -134,7 +136,7 @@ function refreshed(){wardrobe.cleanup();online.cleanup();loadPersonas();if(!pane
 loadPersonas();win.classList.toggle('still',!motion);$('[data-action=motion]').setAttribute('aria-pressed',String(motion));$('[data-action=motion]').textContent='动态 '+(motion?'开':'关');
 const updates=setupUpdates({
     folder:decodeURIComponent(new URL('.',import.meta.url).pathname.split('/').filter(Boolean).slice(-2).join('/')),
-    getContext,saveSettings,writing:()=>journal.busy()||mirror.isWriting()||wardrobe.fittingOpen(),showPanel,body,el,button,entry:$('.update-entry'),launch,
+    getContext,saveSettings,writing:()=>illustrator.busy()||journal.busy()||mirror.isWriting()||wardrobe.fittingOpen(),showPanel,body,el,button,entry:$('.update-entry'),launch,
 });
 function mountWand(){
     const menu=document.getElementById('extensionsMenu');

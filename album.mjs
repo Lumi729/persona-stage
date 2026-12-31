@@ -1,4 +1,4 @@
-import {daysTogether,localDay,promptFor} from './journal.mjs';
+import {daysTogether,localDay,promptFor,moodOf} from './journal.mjs?v=0414';
 import {isChar,pairKey} from './rooms.mjs?v=0411';
 
 export function correspondents(members){
@@ -17,7 +17,7 @@ export function mailboxes(members,letters){
     }
     return result;
 }
-export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,done}){
+export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,illustrator,done}){
     const album=el('section',null,'keepsake'),title=el('strong'),tabs=el('div',null,'book-tabs'),page=el('div',null,'book-page');
     const header=el('div',null,'book-heading');
     header.append(title,button('回展厅',()=>{close();done()}));
@@ -50,8 +50,9 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
     }
     function add(target,items){persist(target,[...items,...(settings.pairAlbums?.[target]||[])])}
     function remove(item){
-        if(!confirm(item.asset?'从纪念册删除这张照片和题记？':'从纪念册删除这条记录？'))return;
+        if(!confirm(item.illustrations?.length?'删除这段回忆及其中的全部插画？':item.asset?'从纪念册删除这张照片和题记？':'从纪念册删除这条记录？'))return;
         persist(key,data().filter(x=>x.id!==item.id));
+        for(const asset of item.illustrations||[])deleteAsset(asset).catch(()=>notify('插画清理失败。'));
         if(item.asset)deleteAsset(item.asset).catch(()=>notify('记录已删除，本机图片清理失败。'));
         show(tab);
     }
@@ -68,6 +69,51 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         if(!blob){placeholder.textContent='当前浏览器里没有这张照片。';return}
         const img=el('img');img.alt='纪念照片';img.src=URL.createObjectURL(blob);urls.push(img.src);
         img.onerror=()=>img.replaceWith(info('图片无法显示。'));placeholder.replaceWith(img);
+    }
+    function memoryArt(item,card){
+        const host=el('div',null,'moment-art'),images=el('div'),tools=el('div');
+        host.append(images,tools);card.append(host);
+        function display(){
+            images.replaceChildren();
+            for(const asset of item.illustrations||[]){
+                const mat=el('div',null,'book-print');
+                const removeImage=button('移除这幅插画',()=>{
+                    if(!confirm('删除这幅插画？回忆文字会保留。'))return;
+                    item.illustrations=item.illustrations.filter(x=>x!==asset);save();
+                    deleteAsset(asset).catch(()=>notify('图片清理失败。'));mat.remove();
+                });
+                picture(asset,mat);mat.append(removeImage);images.append(mat);
+            }
+        }
+        display();
+        const pair=correspondents(members);
+        if(!illustrator||!pair)return;
+        const launch=button('✧ 双人纪念插画',()=>{
+            try{
+                const task=illustrator.preview(pair,key,item);
+                const details=el('div',null,'moment-draft'),user=el('textarea'),char=el('textarea');
+                const status=info('副 API · '+task.model+' ｜ '+task.channel+'。这里只发送下方人设、标题、情绪和这段回忆，不附整段聊天。');
+                user.value=task.cast.userText;char.value=task.cast.charText;
+                user.rows=char.rows=4;user.placeholder=char.placeholder='没有读到人设，请补充外貌或设定';
+                const cancel=button('收起',()=>tools.replaceChildren(launch));
+                const stop=button('停止',()=>{illustrator.stop();stop.disabled=true});
+                const send=button('生成并存入这段回忆',async()=>{
+                    if(illustrator.busy())return notify('上一幅插画还在生成。');
+                    send.disabled=cancel.disabled=user.disabled=char.disabled=true;stop.disabled=false;stop.hidden=false;
+                    try{
+                        const success=await task.draw(user.value,char.value,msg=>status.textContent=msg);
+                        if(success&&host.isConnected){display();tools.replaceChildren(launch)}
+                    }catch(e){
+                        const msg=e.name==='AbortError'?'生成已停止，已发送的请求仍可能计费。':e.message||'插画生成失败';
+                        status.textContent=msg;if(!host.isConnected)notify(msg);
+                    }finally{send.disabled=cancel.disabled=user.disabled=char.disabled=false;stop.hidden=true}
+                });
+                stop.hidden=true;
+                details.append(status,field('User · '+task.cast.user,user),field('Char · '+task.cast.character,char),send,cancel,stop);
+                tools.replaceChildren(details);
+            }catch(e){notify(e.message)}
+        });
+        tools.append(launch);
     }
     function timeline(){
         const start=dateInput(settings.loveStarts?.[key]),counter=el('strong',null,'love-days');
@@ -99,13 +145,14 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
                 }
                 if(item.type==='letter'||item.type==='mail')card.append(paper(item,item.chat|| (item.from?name(item.from):'来信')));
                 else if(item.type==='moment'){
-                    card.append(el('strong',item.title),el('p',item.text),el('small','AI 整理 · '+JSON.parse(item.source)[2]+' · 第 '+item.at+' 条'));
+                    card.append(el('strong',item.title),el('span',moodOf(item),'mood-chip'),el('p',item.text),el('small','AI 整理 · '+JSON.parse(item.source)[2]+' · 第 '+item.at+' 条'));
+                    memoryArt(item,card);
                     const edit=button('修订',()=>{
                         const title=el('input'),text=el('textarea'),day=dateInput(item.date);
-                        title.value=item.title;title.maxLength=60;text.value=item.text;text.rows=5;text.maxLength=1500;
-                        card.replaceChildren(day,title,text,button('保存',()=>{
+                        const mood=el('input');mood.maxLength=12;mood.value=moodOf(item);title.value=item.title;title.maxLength=60;text.value=item.text;text.rows=5;text.maxLength=1500;
+                        card.replaceChildren(day,title,field('情绪标签',mood),text,button('保存',()=>{
                             if(!day.value||!text.value.trim())return;
-                            Object.assign(item,{title:title.value.trim(),text:text.value.trim(),date:day.value,undated:false});save();show(3);
+                            Object.assign(item,{mood:mood.value.trim(),title:title.value.trim()||item.title,text:text.value.trim(),date:day.value,undated:false});save();show(3);
                         }),button('取消',()=>show(3)));
                     });
                     card.append(el('div'));card.append(edit,button('移除',()=>remove(item)));
