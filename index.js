@@ -1,18 +1,18 @@
-import {importPack} from './theme-pack.mjs?v=0427';
-import {createIllustrator} from './illustration.mjs';
-import {createJournal} from './journal.mjs?v=0414';
-import {gallery} from './gallery.mjs?v=0427';
-import { setupUpdates } from './updater.mjs';
-import {createMirror} from './mirror.mjs?v=0412';
+import {importPack} from './theme-pack.mjs?v=0428';
+import {createIllustrator} from './illustration.mjs?v=0428';
+import {createJournal} from './journal.mjs?v=0428';
+import {gallery} from './gallery.mjs?v=0428';
+import { setupUpdates } from './updater.mjs?v=0428';
+import {createMirror} from './mirror.mjs?v=0428';
 import { getContext } from '../../../extensions.js';
 import { saveSettings, user_avatar } from '../../../../script.js';
-import { cleanProfile, styleFor, collectPersonas, parseLrc, lyricAt, parsePackage } from './core.mjs';
-import { createWardrobe } from './wardrobe.mjs?v=045';
+import { THEMES, cleanProfile, styleFor, collectPersonas, parseLrc, lyricAt, parsePackage } from './core.mjs?v=0428';
+import { createWardrobe } from './wardrobe.mjs?v=0428';
 import { setupMobile } from './mobile.mjs?v=046';
 import { createOnlineMusic } from './online-music.mjs';
 const KEY='persona_stage';
 function boot(){if(document.getElementById('persona-stage-host'))return;const context=getContext();if(!context.extensionSettings)return console.error('[千梨镜] 酒馆扩展接口不可用');let settings=context.extensionSettings[KEY];if(!settings||typeof settings!=='object')settings=context.extensionSettings[KEY]={};settings.profiles??={};settings.uid??=crypto.randomUUID();const save=()=>getContext().saveSettingsDebounced();save();
-const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0427',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
+const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0428',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
 
 <section class="window hidden" aria-label="千梨镜"><header><button class="grip" aria-label="拖动展示台">⠿</button><strong>千梨镜</strong><div class="tools"><button class="theme-switch">主题</button><button class="update-entry">更新</button><button data-action="edit" title="布景编辑">布景</button><button data-action="expand" title="展开或缩小">⛶</button><button data-action="hide" title="收起">－</button></div></header>
 <div class="stage"><div class="backdrop"></div><canvas></canvas><div class="looking"><div class="rim"></div><div class="crest">✧</div><div class="actors"><figure class="actor main"><img alt="当前人设"><figcaption></figcaption></figure><figure class="actor partner hidden"><img alt="同台人设"><figcaption></figcaption></figure></div></div><div class="empty hidden">先在酒馆创建或选择一个 user 人设吧。</div><div class="caption"><h2></h2><p class="quote"></p><p class="lyric"></p></div><div class="stage-top"><label><input class="follow" type="checkbox">跟随当前 user</label><button data-action="reflect" title="镜面与原布景切换">原景</button></div></div>
@@ -77,9 +77,9 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.te
 function library(){showPanel('万象 · 人设库');body.append(button('编辑当前展示档案',mirror.archive));const search=document.createElement('input');search.placeholder='搜索名字、分组、标签';search.type='search';search.setAttribute('aria-label','搜索人设');body.append(search);const list=el('div',null,'cards');body.append(list);const refresh=()=>{list.replaceChildren();const q=search.value.toLocaleLowerCase();for(const persona of personas){const p=profile(persona.id);if(![displayName(persona.id),p.owner,p.tags].join(' ').toLocaleLowerCase().includes(q))continue;const card=el('div',null,'card');const image=el('img');image.alt='';image.src=getContext().getThumbnailUrl?.('persona',persona.id)||'/User%20Avatars/'+encodeURIComponent(persona.id);image.onerror=()=>image.remove();const details=el('div');details.append(el('strong',displayName(persona.id)),el('small',[p.owner,p.tags,persona.id===active()?'当前 user':''].filter(Boolean).join(' · ')));const row=el('div',null,'row');row.append(button(persona.id===current?'展示中':'展示',()=>{current=persona.id;settings.follow=false;save();$('.follow').checked=false;if(partner===current)partner='';render();refresh()}));if(persona.id!==current)row.append(button(partner===persona.id?'取消同台':'一起展示',()=>{partner=partner===persona.id?'':persona.id;render();refresh()}));details.append(row);card.append(image,details);list.append(card)}if(!list.children.length)list.append(el('p','没有匹配的人设。'))};search.oninput=refresh;refresh();body.append(el('p','这里仅切换展示，不会改变聊天中选用的 user。','hint'))}
 function info(){showPanel('人设简介');for(const id of [current,partner].filter(Boolean)){body.append(el('h4',displayName(id)),el('p',profile(id).description||dataFor(id).description||'这个人设还没有描述。','description'))}}
 function control(label,type,value,onchange,options={}){const row=el('label',null,'field');row.append(el('span',label));let input;if(type==='select'){input=el('select');for(const [v,t] of options.values){const o=el('option',t);o.value=v;input.append(o)}}else if(type==='textarea')input=el('textarea');else{input=el('input');input.type=type}for(const [k,v]of Object.entries(options))if(k!=='values')input[k]=v;input.value=value;input.onchange=()=>onchange(input.value);if(type==='range')input.oninput=input.onchange;row.append(input);body.append(row);return input}
-function edit(){if(!current){notify('先在酒馆选一个 user 人设。');return}showPanel('布景 · '+displayName(current));const id=current;const change=(key,value)=>{const old=profile(id);put(id,key==='lyrics'&&old.musicMode==='online'?{...old,onlineMusic:{...old.onlineMusic,lyrics:value}}:{...old,[key]:value,...(key==='music'?{musicMode:'local'}:{})});render()};const p=profile(id);const pose=displayProfile(id);control('展示名字（空白跟随酒馆）','text',p.name,v=>change('name',v));control('分组 / 所属','text',p.owner,v=>change('owner',v));control('标签','text',p.tags,v=>change('tags',v));control('代表台词','textarea',p.quote,v=>change('quote',v));control('展示简介（空白跟随酒馆）','textarea',p.description,v=>change('description',v));control('立绘缩放','range',pose.scale,v=>changePose(id,{scale:Number(v)}),{min:.5,max:2,step:.05});control('立绘左右位置','range',pose.offsetX,v=>changePose(id,{offsetX:Number(v)}),{min:-60,max:60,step:1});control('立绘上下位置','range',pose.offsetY,v=>changePose(id,{offsetY:Number(v)}),{min:-40,max:40,step:1});body.append(button('左右镜像',()=>{changePose(id,{mirror:!displayProfile(id).mirror});edit()}),button('立绘位置复位',()=>{changePose(id,{scale:1,offsetX:0,offsetY:0,mirror:false});edit()}));control('投影不透明度','range',p.opacity,v=>change('opacity',Number(v)),{min:.15,max:1,step:.05});control('图片显示','select',pose.fit,v=>changePose(id,{fit:v}),{values:[['contain','完整显示'],['cover','填满投影位']]});
+function edit(){if(!current){notify('先在酒馆选一个 user 人设。');return}showPanel('布景 · '+displayName(current));const id=current;const change=(key,value)=>{const old=profile(id);put(id,key==='lyrics'&&old.musicMode==='online'?{...old,onlineMusic:{...old.onlineMusic,lyrics:value}}:{...old,[key]:value,...(key==='music'?{musicMode:'local'}:{})});render()};control('主题预设','select',profile(id).theme,v=>{put(id,{...profile(id),theme:v,accent:'',secondary:'',base:'',font:'',effect:'',radius:null});render();edit()},{values:Object.entries(THEMES).map(([k,v])=>[k,v.name])});const p=profile(id);const pose=displayProfile(id);control('展示名字（空白跟随酒馆）','text',p.name,v=>change('name',v));control('分组 / 所属','text',p.owner,v=>change('owner',v));control('标签','text',p.tags,v=>change('tags',v));control('代表台词','textarea',p.quote,v=>change('quote',v));control('展示简介（空白跟随酒馆）','textarea',p.description,v=>change('description',v));const style=styleFor(p);for(const [k,label]of [['accent','主色'],['secondary','辅助色'],['base','底色']])control(label,'color',style[k],v=>change(k,v));control('字体','select',style.font,v=>change('font',v),{values:[['sans','简洁无衬线'],['serif','衬线 / 宋体']]});control('边框圆角','range',style.radius,v=>change('radius',Number(v)),{min:0,max:36,step:1});control('舞台特效','select',style.effect,v=>change('effect',v),{values:[['laser','霓虹光束'],['stars','漂浮星光'],['snow','落雪'],['none','关闭']]});control('立绘缩放','range',pose.scale,v=>changePose(id,{scale:Number(v)}),{min:.5,max:2,step:.05});control('立绘左右位置','range',pose.offsetX,v=>changePose(id,{offsetX:Number(v)}),{min:-60,max:60,step:1});control('立绘上下位置','range',pose.offsetY,v=>changePose(id,{offsetY:Number(v)}),{min:-40,max:40,step:1});body.append(button('左右镜像',()=>{changePose(id,{mirror:!displayProfile(id).mirror});edit()}),button('立绘位置复位',()=>{changePose(id,{scale:1,offsetX:0,offsetY:0,mirror:false});edit()}));control('投影不透明度','range',p.opacity,v=>change('opacity',Number(v)),{min:.15,max:1,step:.05});control('图片显示','select',pose.fit,v=>changePose(id,{fit:v}),{values:[['contain','完整显示'],['cover','填满投影位']]});
 mobile.controls(body);if(wardrobe.active(id))body.append(el('p','当前展示衣柜穿搭；位置调整会保存到这套穿搭。下方人物立绘是原始立绘，可在衣柜切回。','hint'));body.append(el('h4','本机素材'),el('p','素材存在当前浏览器；换设备或分享给朋友，请导出含素材的布景包。','hint'));
-for(const [key,title,accept]of [['image','人物立绘','image/png,image/jpeg,image/webp'],['music','主题曲','audio/*']]){const field=el('label',title,'file');const input=el('input');input.type='file';input.accept=accept;input.onchange=async()=>{const file=input.files[0];if(!file)return;const max=key==='music'?20:8;if(file.size>max*1024*1024){notify(`请选 ${max} MB 以内的素材。`);return}if(key!=='music'&&!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('图片请用 PNG、JPG 或 WebP。');return}if(key==='music'&&!file.type.startsWith('audio/')){notify('请选择音频文件。');return}try{if(key!=='music'){const im=await createImageBitmap(file);im.close()}const old=profile(id)[key],asset=await storeAsset(file);change(key,asset);await deleteAsset(old);notify('素材已保存。')}catch(e){notify(e.message)}};field.append(input);body.append(field,button('清除'+title,async()=>{const old=profile(id)[key];change(key,'');await deleteAsset(old);notify('已清除'+title)}))}
+for(const [key,title,accept]of [['image','人物立绘','image/png,image/jpeg,image/webp'],['background','舞台背景','image/png,image/jpeg,image/webp'],['music','主题曲','audio/*']]){const field=el('label',title,'file');const input=el('input');input.type='file';input.accept=accept;input.onchange=async()=>{const file=input.files[0];if(!file)return;const max=key==='music'?20:8;if(file.size>max*1024*1024){notify(`请选 ${max} MB 以内的素材。`);return}if(key!=='music'&&!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('图片请用 PNG、JPG 或 WebP。');return}if(key==='music'&&!file.type.startsWith('audio/')){notify('请选择音频文件。');return}try{if(key!=='music'){const im=await createImageBitmap(file);im.close()}const old=profile(id)[key],asset=await storeAsset(file);change(key,asset);await deleteAsset(old);notify('素材已保存。')}catch(e){notify(e.message)}};field.append(input);body.append(field,button('清除'+title,async()=>{const old=profile(id)[key];change(key,'');await deleteAsset(old);notify('已清除'+title)}))}
 body.append(button('在线搜歌 · 网易云 / QQ 音乐',online.show),el('p',p.musicMode==='online'?'当前在线主题曲：'+p.onlineMusic.title+' · '+p.onlineMusic.artist:'当前使用本地音乐；也可以在线搜索。','hint'));control('歌词 LRC（可粘贴时间轴）','textarea',p.musicMode==='online'?p.onlineMusic.lyrics:p.lyrics,v=>change('lyrics',v));const lrc=el('label','导入 LRC 文件','file'),lrcInput=el('input');lrcInput.type='file';lrcInput.accept='.lrc,.txt';lrcInput.onchange=async()=>{const f=lrcInput.files[0];if(f&&f.size<500000){change('lyrics',await f.text());edit();notify('歌词已导入。')}};lrc.append(lrcInput);body.append(lrc);control('主题曲音量','range',p.volume,v=>change('volume',Number(v)),{min:0,max:1,step:.05});
 const copyOptions=[['','选择人设…'],...personas.filter(x=>x.id!==id).map(x=>[x.id,displayName(x.id)])];control('复制另一人设的布景','select','',async other=>{if(!other)return;try{const source=profile(other);const next={...source,name:p.name,description:p.description,quote:p.quote,owner:p.owner,tags:p.tags};for(const k of ['image','background','music']){const blob=await readAsset(source[k]);next[k]=blob?await storeAsset(blob):''}put(id,next);render();edit();notify('已复制布景，原人设不受影响。')}catch(e){notify(e.message)}},{values:copyOptions});body.append(button('导出完整布景包',()=>exportPackage(id)),button('导入布景包到此人设',()=>importPackage(id)));}
 async function asData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
@@ -120,12 +120,7 @@ const mobile=setupMobile({root,launch,settings,save,show,el,button,notify,getPos
 const journal=createJournal({getContext,active,settings,save,notify,changed:key=>museum.recorded(key)});
 const illustrator=createIllustrator({getContext,active,profile,settings,save,storeAsset,deleteAsset,notify});
 const museum=gallery({illustrator,journal,stage,win,storeAsset,deleteAsset,pauseTheme:()=>{audio.pause();$('[data-action=play]').textContent='♫ 播放主题曲'},el,button,settings,save,entries:()=>personas,current:()=>current,name:displayName,profile:displayProfile,readAsset,visible:()=>opened,notify,
-    write:pair=>{
-        const c=getContext();
-        if(active()!==pair.user||c.groupId!=null||c.characters?.[c.characterId]?.avatar!==pair.avatar)
-            return notify('请在酒馆选用这对的 User，并打开对应角色的单人聊天，再来收信。');
-        mirror.letters(pair);
-    },
+    getContext,write:pair=>mirror.letters(pair),
     characters:()=>getContext().characters||[],charThumb:file=>getContext().getThumbnailUrl?.('avatar',file),
     thumbnail:id=>getContext().getThumbnailUrl?.('persona',id),
     select:(id,other)=>{
@@ -151,16 +146,21 @@ async function skinView(){
  win.classList.toggle('ocean',!!pack);
  win.classList.toggle('shell-mirror',!!blobs[3]);syncFrame();
 }
-async function switchSkin(file){
+settings.themeShelf??=[];
+if(settings.wholeTheme&&!settings.themeShelf.some(v=>v.pack.back===settings.wholeTheme.back)){
+ settings.themeShelf.push({name:'已导入主题',pack:settings.wholeTheme});save();
+}
+async function switchSkin(file,chosen=null){
  if(themeButton.disabled)return;
  themeButton.disabled=true;body.inert=true;notify('正在应用主题…');
  try{
-  const next=file?await importPack(file,storeAsset,deleteAsset):null;
-  const old=settings.wholeTheme;
+  const next=file?await importPack(file,storeAsset,deleteAsset):chosen;
+  if(file)settings.themeShelf.push({name:file.name.replace(/\.json$/i,''),pack:next});
+
   settings.wholeTheme=next;save();museum.stopMusic();
   await skinView();await render();
   panel.classList.add('hidden');
-  if(old)for(const id of Object.values(old))deleteAsset(id).catch(()=>{});
+  
   notify(next?'整套主题已应用':'已恢复原有外观');
  }catch{notify('主题未能加载，请检查美化包与本机存储。')}
  finally{themeButton.disabled=false;body.inert=false}
@@ -169,6 +169,18 @@ themePicker.onchange=()=>{const file=themePicker.files?.[0];themePicker.value=''
 themeButton.onclick=()=>{
  showPanel('千梨镜 · 主题');
  body.append(button('导入整套主题',()=>themePicker.click()),el('p','选择千梨镜主题 JSON，一次应用到首页、各面板和所有展厅。','hint'));
+ for(const item of settings.themeShelf){
+  const box=el('div',null,'theme-tile'),image=el('img'),title=el('strong',item.name);
+  image.alt=item.name;
+  const current=item.pack.back===settings.wholeTheme?.back;
+  const use=button(current?'使用中':'应用',()=>switchSkin(null,item.pack));use.disabled=current;
+  box.append(image,title,use);body.append(box);
+  readAsset(item.pack.back).then(b=>{if(b&&image.isConnected){const url=URL.createObjectURL(b);image.onload=image.onerror=()=>URL.revokeObjectURL(url);image.src=url}});
+  if(!current)box.append(button('删除',()=>{if(!confirm('删除主题「'+item.name+'」？'))return;
+    settings.themeShelf=settings.themeShelf.filter(t=>t!==item);save();box.remove();
+    for(const asset of Object.values(item.pack))deleteAsset(asset).catch(()=>{});
+  }));
+ }
  if(settings.wholeTheme)body.append(button('恢复默认',()=>switchSkin(null)));
 };
 skinView();

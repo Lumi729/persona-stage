@@ -16,3 +16,24 @@ test('letter includes only supplied text, excludes system and hidden reasoning',
  const p=letterPrompt('梨梨',{name:'A',description:'画师',secret:'hidden'},'花园',[{is_system:true,mes:'system'},{mes:'海边',extra:{reasoning:'hidden'}}],'晚安');
  assert.match(p,/海边/);assert.match(p,/画师/);assert.doesNotMatch(p,/system|hidden/);
 });
+
+import {quietLetter,mailTitle} from '../mirror.mjs';
+import {EventEmitter} from 'node:events';
+test('letters use a scoped quiet User prompt, leave chat and other generations untouched',async()=>{
+ const bus=new EventEmitter(),history=[{is_user:true,mes:'hi'}];
+ const ctx={chat:history,mainApi:'openai',eventTypes:{CHAT_COMPLETION_PROMPT_READY:'ready'},eventSource:bus,
+  async generateQuietPrompt({quietPrompt,skipWIAN}){
+   assert.equal(skipWIAN,false);
+   const chat=[{role:'system',content:'preset '+quietPrompt+' world'}];
+   const other=[{role:'system',content:'unchanged'}];
+   bus.emit('ready',{chat:other});assert.equal(other[0].content,'unchanged');
+   bus.emit('ready',{chat});
+   assert.deepEqual(chat,[{role:'system',content:'preset'},{role:'user',content:'request'},{role:'system',content:'world'}]);
+   return '《春山》\nDear';
+  }};
+ assert.equal(mailTitle(await quietLetter(ctx,'request')),'春山');
+ assert.equal(bus.listenerCount('ready'),0);
+ assert.deepEqual(history,[{is_user:true,mes:'hi'}]);
+ ctx.generateQuietPrompt=async()=>{throw Error('offline')};
+ await assert.rejects(quietLetter(ctx,'x'),/offline/);assert.equal(bus.listenerCount('ready'),0);
+});

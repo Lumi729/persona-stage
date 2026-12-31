@@ -1,5 +1,5 @@
-import {openFitting} from './fitting.mjs?v=045';
-import { cleanWardrobe, cleanOutfit } from './core.mjs';
+import {openFitting} from './fitting.mjs?v=0428';
+import { cleanWardrobe, cleanOutfit } from './core.mjs?v=0428';
 
 export function createWardrobe({getContext,activeUser,displayName,profile,dataFor,settings,save,current,showPanel,body,el,button,notify,render,readAsset,storeAsset,deleteAsset}) {
     settings.wardrobes ??= {};
@@ -53,6 +53,11 @@ export function createWardrobe({getContext,activeUser,displayName,profile,dataFo
         const original=get(id).outfits.find(o=>o.id===outfitId),draft=cleanOutfit(original||{id:crypto.randomUUID(),name:'新穿搭'});
         const form=el('form'),name=field(form,'穿搭名称',draft.name),positive=field(form,'NovelAI 正向 tags（Prompt）',draft.positive,true),negative=field(form,'NovelAI 负向 tags（UC）',draft.negative,true);
         positive.placeholder='1girl, white dress, ...';negative.placeholder='lowres, ...';
+        for(const person of draft.characters){
+            const pos=field(form,person.name+' · 外貌及角色 Tags',person.prompt,true);
+            const neg=field(form,person.name+' · 角色负向',person.negative_prompt,true);
+            pos.oninput=()=>person.prompt=pos.value;neg.oninput=()=>person.negative_prompt=neg.value;
+        }
         const copies=el('div',null,'row');copies.append(button('复制正向',()=>copy(positive.value)),button('复制负向',()=>copy(negative.value)));form.append(copies);
         const preview=el('img',null,'outfit-preview');preview.alt='穿搭展示图';preview.hidden=true;form.append(preview);
         let pending=null,clear=false,busy=false,loading=false,uploadRevision=0;
@@ -61,6 +66,12 @@ export function createWardrobe({getContext,activeUser,displayName,profile,dataFo
         const label=el('label','上传展示图（PNG / JPG / WebP，8 MB 以内）','file'),upload=el('input');upload.type='file';upload.accept='image/png,image/jpeg,image/webp';label.append(upload);form.append(label);
         upload.onchange=async()=>{const file=upload.files[0];if(!file)return;if(file.size>8*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('请选 8 MB 以内的 PNG、JPG 或 WebP 图片。');return}const token=++uploadRevision;loading=true;submit.disabled=true;try{const image=await createImageBitmap(file);image.close();if(!form.isConnected||token!==uploadRevision)return;pending=file;clear=false;previewBlob(file)}catch{notify('这张图片无法读取。')}finally{if(token===uploadRevision){loading=false;submit.disabled=busy}}};
         const request=field(form,'穿搭描述',draft.description||'',true);
+        form.append(button('用现有 Tags 直接生图',()=>{
+            if(busy||loading)return;
+            if(!positive.value.trim())return notify('请先填写正向 Tags');
+            if(pending&&!confirm('未保存的上传图片不会带入，继续吗？'))return;
+            fitting(id,{name:name.value,description:request.value,direct:true,positive:positive.value,negative:negative.value,characters:draft.characters});
+        }));
         form.append(button('进入试衣间生图',()=>{
             if(busy||loading)return;
             if((pending||clear||positive.value!==draft.positive||negative.value!==draft.negative)&&!confirm('试衣间只带入名称和穿搭描述。未保存的手动改动将丢失，继续吗？'))return;

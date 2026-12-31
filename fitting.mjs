@@ -1,3 +1,4 @@
+import {lorePicker} from './bindings.mjs';
 // Only import the installed Meow's stateless modules. Never load its entry point.
 export async function loadMeow(){
     const names=['context','appearance','core','advanced','characters','nai-tools','storage'];
@@ -90,11 +91,11 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
     }
     async function setup(){
         const ext=context.extensionSettings;
-        if(!ext.meow_secondary||!ext.meow)throw Error('请先启用猫猫星绘并刷新酒馆。');
-        if(active()!==id)throw Error('请先在酒馆选择这个 User，再进入试衣间，避免混用人设。');
+        if((!seed?.direct&&!ext.meow_secondary)||!ext.meow)throw Error('请先启用猫猫星绘并刷新酒馆。');
+        const sameUser=active()===id;
         const api=await loadMeow().catch(()=>{throw Error('无法加载猫猫组件，请确认猫猫星绘安装目录为 meow。')});
         check();
-        const secondary=structuredClone(ext.meow_secondary),base=structuredClone(ext.meow),advanced=structuredClone(ext.meow_advanced||{});
+        const secondary=structuredClone(ext.meow_secondary||{}),base=structuredClone(ext.meow),advanced=structuredClone(ext.meow_advanced||{});
         const tagProfiles=structuredClone(ext.meow_tag_profiles||[]),drawProfiles=structuredClone(ext.meow_presets||[]);
         let parts=[],scenes=[],job;
         const name=input(panel,'穿搭名称',seed?.name||'新穿搭','text');
@@ -105,13 +106,17 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
         const refresh=async()=>{
             invalidate();
             note.textContent='正在读取坏猫猫人物档案…';
-            const text=await readPeople(api,getContext(),id);check();appearance.value=text;
-            note.textContent=text?'已读取人物档案，可在发送前修改。':'暂无已选档案，可手动加入 User 人设。';
+            const text=sameUser?await readPeople(api,getContext(),id).catch(()=> ''):'';check();
+            const user=[...new Set([dataFor(id).description,profile(id).description].filter(Boolean))].join('\n');
+            appearance.value=[text,user&&!text.includes(user)?displayName(id)+'（本次主角）\n'+user:''].filter(Boolean).join('\n');
+            people.open=!appearance.value||!sameUser;
+            note.textContent=appearance.value?'请在预览中核对外貌和穿搭。':'人物档案为空，请填写外貌后再生成。';
         };
         people.append(button('读取坏猫猫已选档案',task(refresh)),button('追加千梨镜 User 人设',()=>{
             appearance.value=[appearance.value,profile(id).description||dataFor(id).description].filter(Boolean).join('\n');
             invalidate();
         }));
+        people.append(lorePicker(context,el,button,appearance,context.powerUserSettings?.persona_descriptions?.[id]?.lorebook));
         const capture=section('捕捉聊天 · 默认不附聊天');
         const depth=input(capture,'最近消息条数',secondary.context_count||5,'number');
         const list=el('div');
@@ -126,6 +131,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             }
             invalidate();note.textContent='已捕捉 '+parts.length+' 段，请核对勾选内容。';
         })),list);
+        if(!sameUser)capture.remove();
         const options=section('预设与绘图 · '+secondary.model+' / '+base.model);
         function presets(label,items){
             const node=input(options,label,'','select');node.add(new Option('沿用坏猫猫当前设置',''));
@@ -149,14 +155,22 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             const choice=(await r.json()).choices?.[0];check();
             if(choice?.finish_reason==='length')throw Error('Tags 输出被截断，请减少张数。');
             scenes=api.parseScenes(choice?.message?.content,selected.ids,selected.count,!!secondary.character_mode);
+            renderScenes();
+            paint.disabled=false;note.textContent='已生成 Tags，请确认主提示和人物外貌后再出图。';preview.open=false;
+        }));
+        function renderScenes(){
             scenesBox.replaceChildren();
             scenes.forEach((scene,i)=>{
                 const pos=input(scenesBox,(i+1)+' · 正向 Tags',scene.prompt);
                 const neg=input(scenesBox,'补充负向 Tags',scene.negative_prompt);
+                for(const ch of scene.characters||[]){
+                    const cp=input(scenesBox,ch.name+' · 角色外貌 Tags',ch.prompt);
+                    const cn=input(scenesBox,ch.name+' · 角色负向',ch.negative_prompt);
+                    cp.oninput=()=>ch.prompt=cp.value;cn.oninput=()=>ch.negative_prompt=cn.value;
+                }
                 pos.oninput=()=>scene.prompt=pos.value;neg.oninput=()=>scene.negative_prompt=neg.value;
             });
-            paint.disabled=false;note.textContent='已生成 Tags，请确认后再出图。';preview.open=false;
-        }));
+        }
         function invalidate(){
             job=null;send.disabled=true;paint.disabled=true;raw.textContent='';scenesBox.replaceChildren();scenes=[];
         }
@@ -164,10 +178,11 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             invalidate();
             if(!secondary.secret_id)throw Error('请先在猫猫星绘配置副 API。');
             if(!outfit.value.trim())throw Error('请填写穿搭描述。');
+            if(!appearance.value.trim()&&!confirm('人物档案为空，仍然生成吗？'))return;
             const n=api.numberIn(count.value,1,20,'张数');
             if(n>remaining())throw Error('衣橱剩余位置不足，请减少张数。');
             const preset=tagProfiles.find(x=>x.id===tag.value)?.preset||secondary.preset;
-            job={...buildFittingRequest(api,{...secondary,preset},parts,appearance.value,outfit.value,n,displayName(id)),count:n};
+            job={...buildFittingRequest(api,{...secondary,preset},parts,appearance.value.trim()?appearance.value+'\n本次只画 '+displayName(id)+'，请将档案中已有的发型、发色、眼睛颜色和辨识特征写成英文 Tags。多角色模式填入对应人物的 prompt，否则填入主 prompt。未提供的特征不猜测。':'',outfit.value,n,displayName(id)),count:n};
             raw.textContent=job.messages.map(m=>m.role+'\n'+m.content).join('\n\n');
             preview.open=true;send.disabled=false;note.textContent='请核对系统预设、人物档案、原文和最后的穿搭。';
         }));
@@ -176,10 +191,14 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             const profile=drawProfiles.find(x=>x.id===draw.value);
             const config=profile?{...base,...api.cleanPreset(profile.settings)}:base;
             const adv=profile?.advanced||advanced;
-            const batch=scenes.map(scene=>picturePayload(api,scene,config,adv));
+
             const refs=ext.meow_gallery_scope?await api.galleryStore(ext.meow_gallery_scope+':tools').list():[];
             if(!shared)throw Error('请先更新猫猫星绘到 0.9.49 并刷新。');
             const route=shared.snapshot();
+            const batch=scenes.map(scene=>{
+                const flat=route.url?.endsWith('/images/generations')&&scene.characters?.length;
+                return picturePayload(api,flat?{...scene,characters:[],prompt:[scene.prompt,...scene.characters.map(c=>c.prompt)].join(', ')}:scene,config,adv);
+            });
             if(route.url)for(const payload of batch)payload.direct??=api.directRequest(payload,adv.parameters,adv.model);
             check();
             if(!confirm((route.url?'第三方：'+route.url:'官方通道')+' · 生成 '+batch.length+' 张图并分别存为新穿搭，可能消耗 NovelAI 额度。继续吗？'))return;
@@ -192,7 +211,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
                 if(blob.size>8*1024*1024)throw Error('图片超过衣柜 8 MB 限制。');
                 const bitmap=await createImageBitmap(blob);bitmap.close();check();
                 const title=(name.value.trim()||'新穿搭')+(batch.length>1?' · '+(i+1):'');
-                const item=await store(blob,{name:title,description:outfit.value,positive:scenes[i].prompt,negative:scenes[i].negative_prompt},check);
+                const item=await store(blob,{name:title,description:outfit.value,positive:scenes[i].prompt,negative:scenes[i].negative_prompt,characters:scenes[i].characters},check);
                 paint.disabled=true;
                 check();const image=el('img',null,'outfit-preview');image.src=src;image.alt=title;
                 results.prepend(image,button('试穿 · '+title,()=>wear(item.id)));
@@ -200,12 +219,22 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             }
             note.textContent='已存入衣橱，点试穿即可展示。';paint.disabled=true;
         }));
+        if(seed?.direct){
+            scenes=[{prompt:seed.positive,negative_prompt:seed.negative,characters:seed.characters}];
+            people.remove();capture.remove();preview.remove();tag.parentElement.remove();count.parentElement.remove();
+            options.querySelector('summary').textContent='NovelAI 绘图配置';
+            renderScenes();paint.textContent='用现有 Tags 生图';
+            note.textContent='跳过副 API，只调用绘图通道。生成后另存为新穿搭。';
+            panel.append(scenesBox,paint);
+            setTimeout(()=>{if(!closed&&paint.isConnected)paint.click()},0);return;
+        }
         panel.append(prepare,send,scenesBox,paint);
         panel.addEventListener('input',e=>{
             if(!scenesBox.contains(e.target)&&!controls.contains(e.target)&&![name,draw,depth].includes(e.target))invalidate();
         });
         invalidate();note.textContent='只在千梨镜内使用。每张图单独存为新穿搭。';
-        if(secondary.appearance_enabled!==false)await refresh();
+        if(secondary.appearance_enabled!==false||!sameUser)await refresh();
+        else{people.open=true;note.textContent='猫猫自动捕捉已关闭，可手动添加所选 User 人设。'}
     }
     task(setup)();
     return ()=>{closed=true;detach?.();controller?.abort();wrap.querySelectorAll('input[type=password]').forEach(n=>n.value='')};

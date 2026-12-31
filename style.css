@@ -358,3 +358,34 @@
 .window.ocean .louvre .museum-foot>div.has-art{color:#543e63}
 .window.ocean .louvre .hall-scenery{opacity:1}
 .window .theme-switch{white-space:nowrap}
+.window .louvre .museum-foot{justify-content:center}
+.window .louvre .museum-tip{display:none}
+.window .louvre .hall-controls{gap:4px;flex-wrap:wrap;padding:0 5px}
+.window .louvre .hall-controls button{padding:6px 8px;white-space:nowrap}
+.window .louvre .museum-head span{background:linear-gradient(110deg,#253657ad,#495a87ba,#28365da6);font:600 15px/1.8 "Songti SC",serif;color:#fff6df;letter-spacing:.12em;border-block:1px solid #ffe6bead;box-shadow:0 3px 12px #121a3733;border-radius:50% / 16%;padding:1px 3px}
+.museum-head span:before,.museum-head span:after{content:" ✧ ";color:#ffe0d3;font-size:10px}
+.window .salon .masterpiece .art-mount.pose-selected{outline:none;filter:drop-shadow(0 0 6px #fde9b7)}
+.window .louvre .salon .masterpiece .art-mount.custom-frame>span{inset:4.6% 2.25% 3.2%;outline:none;border:none;box-shadow:none}
+.window .louvre .salon .masterpiece.joint .art-mount.custom-frame>span{inset:5% 1.55% 3.7%}
+.window .louvre .salon .masterpiece .art-mount.custom-frame>span>img{object-fit:cover!important;display:block}
+.window.ocean.shell-mirror .looking .actors{inset:3.6% 3.3% 4.2%}
+.window.ocean.shell-mirror .looking .actors .actor{border:0;box-shadow:none}
+.window:not(.plain) .destinations button,.window:not(.plain) .destinations button+button{border:1px solid #b5bfd4;border-radius:24px;min-width:0}
+.window:not(.plain) .stage-top:has(button){gap:3px;justify-content:center}
+.window:not(.plain) .stage-top :is(button,label){padding-inline:6px;font-size:12px;white-space:nowrap}
+.theme-tile{display:grid;grid-template-columns:72px 1fr auto;gap:8px;margin:10px 0;align-items:center;padding:10px;background:#ffffff79;border-radius:15px}
+.theme-tile img{grid-row:span 2;width:72px;height:105px;object-fit:cover;border-radius:12px}
+.theme-tile strong{grid-column:2/4;overflow-wrap:anywhere}
+.ql-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.window .keepsake .ql-books button{display:grid;align-content:center;gap:10px;white-space:normal;overflow-wrap:anywhere;color:#fff8ed;border:4px double #ead9cb;border-radius:5px 14px 14px 5px;min-height:150px;box-shadow:inset 8px 0 #252a4644,0 4px 8px #3333;background:linear-gradient(#243456a1,#432d52ba),var(--ql-back,linear-gradient(#657389,#ca999c)) center/cover}
+.ql-lore{max-height:26dvh;overflow:auto}
+.ql-lore label{display:flex;align-items:start;gap:5px;padding:6px;border-bottom:1px solid #a8b6c855}
+.ql-lore span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.ql-lore label:has(input:checked) span{-webkit-line-clamp:unset}
+.window .ql-lore input[type=checkbox]{width:auto;flex-shrink:0}
+.panel[data-page="羁绊"] details>label{display:block;margin-top:12px}
+.panel[data-page="羁绊"] :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;padding:9px;margin:5px 0 10px;font:inherit}
+.window .keepsake [hidden],.window .louvre .hall-controls [hidden],.panel[data-page="羁绊"] [hidden]{display:none!important}
+.window .joint-tray .pan-step{padding:4px;min-width:28px}
+.window .joint-tray:not([hidden]){flex-wrap:wrap}
+.window .joint-tray .pan-strip{flex-basis:100%;display:flex;gap:6px;justify-content:center}

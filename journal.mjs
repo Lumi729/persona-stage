@@ -68,13 +68,30 @@ export function parseMoments(raw,rows,key){
 }
 export function createJournal({getContext,active,settings,save,notify,changed,schedule=fn=>setTimeout(fn,1200)}){
     let running=null,epoch=0,pending=null,turn=null;
-    const identity=()=>chatIdentity(getContext(),active());
+    const identity=()=>{
+        const target=chatIdentity(getContext(),active());
+        const book=target&&settings.albumShelf?.[target.album]?.find(b=>b.chat===target.chat);
+        if(book)target.album=book.id;
+        return target;
+    };
     const state=k=>settings.journalChats?.[k];
     function ensure(k){
         settings.journalChats??={};
         return settings.journalChats[k]??={done:{}};
     }
-    const matches=target=>identity()?.key===target.key;
+    const matches=target=>{const now=identity();return now?.key===target.key&&now?.album===target.album};
+    async function history(pair,chat,album){
+        const ctx=getContext(),card=ctx.characters.find(x=>x?.avatar===pair.avatar);
+        if(!card||!settings.albumShelf?.[pairKey([pair.user,'char/'+pair.avatar])]?.some(x=>x.id===album&&x.chat===chat))throw Error('未匹配本册存档');
+        const response=await fetch('/api/chats/get',{method:'POST',headers:ctx.getRequestHeaders(),body:JSON.stringify({avatar_url:pair.avatar,ch_name:card.name,file_name:chat})});
+        if(!response.ok)throw Error('无法读取存档');
+        const rows=await response.json();
+        if(!Array.isArray(rows))throw Error('存档格式不符');
+        if(rows[0]&&!('mes' in rows[0]))rows.shift();
+        const target={album,key:JSON.stringify([pair.user,pair.avatar,chat]),chat};
+        const name1=ctx.powerUserSettings?.personas?.[pair.user];
+        return {target,total:rows.length,plan:(from,to)=>({target,epoch,auto:false,snapshot:rows,parts:batches({chat:rows,name1},from,to,state(target.key)?.done)})};
+    }
     function plan(album,from,to){
         const target=identity(),c=getContext();
         if(!target||target.album!==album)throw Error('请切换到这对的 User 和对应角色单聊。');
@@ -93,8 +110,8 @@ export function createJournal({getContext,active,settings,save,notify,changed,sc
         if(running?.auto&&running.target.key===key)running.cancelled=true;
     }
     function valid(job,rows){
-        const chat=getContext().chat;
-        return !job.cancelled&&job.epoch===epoch&&matches(job.target)&&(!job.auto||state(job.target.key)?.auto===job.auto)&&rows.every(r=>chat[r.i]&&stamp(chat[r.i])===r.hash);
+        const chat=job.snapshot||getContext().chat;
+        return !job.cancelled&&job.epoch===epoch&&(job.snapshot||matches(job.target))&&(!job.auto||state(job.target.key)?.auto===job.auto)&&rows.every(r=>chat[r.i]&&stamp(chat[r.i])===r.hash);
     }
     async function run(job,progress=()=>{}){
         if(running)throw Error('已有整理任务，请稍后再试。');
@@ -176,6 +193,6 @@ export function createJournal({getContext,active,settings,save,notify,changed,sc
     for(const [name,fn] of Object.entries(handlers)){
         const event=c.eventTypes?.[name]||c.event_types?.[name];if(event)c.eventSource?.on(event,fn);
     }
-    return {identity,plan,enable,disable,run,state,size:()=>getContext().chat?.length||0,
+    return {history,identity,plan,enable,disable,run,state,size:()=>getContext().chat?.length||0,
         busy:()=>!!running,stop:()=>{if(running)running.cancelled=true}};
 }

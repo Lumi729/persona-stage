@@ -1,3 +1,4 @@
+import {importPack} from './theme-pack.mjs?v=0428';
 export const isChar=id=>typeof id==='string'&&id.startsWith('char/');
 export const pairKey=members=>JSON.stringify([...members].sort());
 export const portraitUrl=id=>isChar(id)?'/characters/'+encodeURIComponent(id.slice(5)):'/User%20Avatars/'+encodeURIComponent(id);
@@ -46,7 +47,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     function assign(key,value){room[key]=value;save()}
     const controls=el('div',null,'room-scroll');
     const close=button('完成',()=>{if(!busy){panel.hidden=true;releaseSample();refresh()}});
-    panel.append(row(el('strong','展厅设置'),close),controls);
+    panel.append(row(el('strong','展厅与装裱'),close),controls);
     title.maxLength=24;text.maxLength=60;text.placeholder='生日、印象词或一句题记';tint.type='color';
     options(kind,[['solo','单人展厅'],['pair','双人展厅']]);
     options(skin,[['classic','玫瑰丝绒'],['night','午夜蓝金'],['pearl','月白鎏银'],['forest','孔雀绿']]);
@@ -62,7 +63,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     title.onchange=()=>{assign('title',title.value.trim()||room.title);title.value=room.title;picker.selectedOptions[0].textContent=room.title};
     kind.onchange=()=>{
         const duo=kind.value==='pair';
-        if(duo&&!Array.isArray(room.order))room.order=entries().map(x=>x.id);
+        if(duo&&!Array.isArray(room.order))room.order=[];
         assign('duo',duo);fillMembers();
     };
     skin.onchange=()=>assign('skin',skin.value);
@@ -91,7 +92,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     function loadPerson(){
         const cfg=art(person.value);
         style.value=cfg.style||'classic';tint.value=cfg.tint||'#ba8452';text.value=cfg.text||'';
-        syncAssets();
+        sample();syncAssets();
     }
     const uploads=[];
     function syncAssets(){
@@ -135,7 +136,12 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     function patchPair(change){
         if(!pairSelect.value)return;
         room.pairs??={};
-        room.pairs[pairSelect.value]={...selectedPair(),...change};save();
+        room.pairs[pairSelect.value]={...selectedPair(),...change};
+        if(change.joint&&room.looks?.some(l=>pairKey(l.members)===pairSelect.value)){
+            const look=room.looks.find(l=>pairKey(l.members)===pairSelect.value);
+            look.joint=true;
+        }
+        save();
     }
     function loadPair(){
         const cfg=selectedPair();
@@ -148,9 +154,10 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
         options(person,people.map(x=>[x.id,(isChar(x.id)?'Char · ':'User · ')+name(x.id)]));
         if(focus&&people.some(x=>x.id===focus))person.value=focus;
         pairs.hidden=!room.duo;
-        const choices=room.duo?list:[];
+        if(room.duo)lookOptions();
+        const choices=room.duo?[...new Map([...list,...(room.looks||[]).map(l=>l.members)].map(m=>[pairKey(m),m])).values()]:[];
         options(pairSelect,choices.map(m=>[pairKey(m),m.map(name).join(' × ')]));
-        const active=choices.find(m=>m.includes(focus));
+        const active=room.looks?.find(l=>'look:'+l.id===focus)?.members||choices.find(m=>m.includes(focus));
         if(active)pairSelect.value=pairKey(active);
         pairBody.hidden=!choices.length;
         hint.textContent=choices.length?'上传合照后自动切到单框。切回双框会保留合照。':'先点完成，在布展里勾选 User 或 Char，两两排好后保存。';
@@ -165,13 +172,68 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     anniversary.oninput=()=>patchPair({anniversary:anniversary.value});
     line.oninput=()=>patchPair({line:line.value});
     pairBody.append(field('选择一对',pairSelect),field('展示方式',layout),
-        upload('photo','上传双人合照'),
+        upload('photo','上传双人合照'),upload('jointFrame','合照画框 · 透明 PNG / WebP'),
         field('关系名牌',relation),field('纪念日',anniversary),field('专属情话',line));
+    const left=el('select'),right=el('select'),dress=el('select'),costume=el('input'),lookList=el('div');
+    costume.type='file';costume.accept='image/png,image/webp,image/jpeg';
+    function styles(){
+        options(dress,[['','当前穿搭'],...(settings.wardrobes?.[left.value]?.outfits||[]).map(x=>[x.id,x.name])]);
+    }
+    left.onchange=styles;
+    function lookOptions(){
+        const people=entries();
+        options(left,people.filter(p=>!isChar(p.id)).map(p=>[p.id,name(p.id)]));
+        options(right,[...people.filter(p=>isChar(p.id)),...people.filter(p=>!isChar(p.id))].map(p=>[p.id,(isChar(p.id)?'Char · ':'User · ')+name(p.id)]));
+        styles();lookList.replaceChildren();
+        for(const l of room.looks||[])lookList.append(row(el('span',l.members.map(name).join(' × ')+' · '+l.title),button('撤下',()=>{
+            room.looks=room.looks.filter(v=>v!==l);if(l.image)deleteAsset(l.image).catch(()=>{});save();fillMembers();
+        })));
+    }
+    const addLook=button('加入这组搭配',async()=>{
+        if(busy||!left.value||!right.value||left.value===right.value)return notify('请选择两位不同的人物。');
+        const file=costume.files?.[0];
+        if(file&&(!costume.accept.split(',').includes(file.type)||file.size>8388608))return notify('请选择 8 MB 以内的图片');
+        const item={id:crypto.randomUUID(),members:[left.value,right.value],outfit:dress.value,title:dress.selectedOptions[0]?.textContent||'当前穿搭'};
+        busy=true;controls.inert=true;close.disabled=true;
+        try{
+            if(file){(await createImageBitmap(file)).close();item.image=await storeAsset(file)}
+            (room.looks??=[]).push(item);save();costume.value='';fillMembers(item.members[0]);
+            left.value=item.members[0];right.value=item.members[1];styles();pairSelect.value=pairKey(item.members);loadPair();
+        }catch{notify('搭配未保存，请检查图片和存储空间。')}
+        finally{busy=false;controls.inert=false;close.disabled=false}
+    });
+    pairs.append(el('h4','自由配对 · 可重复加入同一对'),field('左侧 User',left),field('右侧 Char / User',right),field('左侧衣橱',dress),field('右侧穿搭图 · 可选',costume),addLook,lookList);
     pairs.append(el('h4','双人画作与名牌'),hint,pairBody);
-    controls.append(row(picker,add),field('展厅名',title),kind,
-        el('small','新厅先点完成，再到布展选人。双人按顺序两两成对。'),pairs,
-        field('选择人设',person),field('名牌题记',text));
-    function fill(focus){
+    const packFile=el('input'),packState=el('small');
+    packFile.type='file';packFile.accept='.json,application/json';packFile.style.display='none';
+    const unapply=button('移除整套',()=>installPack(null));
+    function showPack(){
+        unapply.hidden=!room.themePack;
+        packState.textContent=room.themePack?'已应用到本厅 · 单独上传的素材优先':'单人和双人厅通用 · 选择千梨镜美化包 JSON';
+    }
+    function installPack(pack){
+        const old=room.themePack;
+        stop();room.themePack=pack;save();showPack();sample();
+        for(const id of Object.values(old||{}))deleteAsset(id).catch(()=>{});
+    }
+    packFile.onchange=async()=>{
+        const file=packFile.files?.[0];packFile.value='';
+        if(!file||busy)return;
+        busy=true;controls.inert=true;close.disabled=true;packState.textContent='正在导入…';
+        try{
+            const pack=await importPack(file,storeAsset,deleteAsset);
+            installPack(pack);notify('美化包已装好，点完成查看。');
+        }catch{showPack();notify('导入失败，请检查美化包和本机空间。')}
+        finally{busy=false;controls.inert=false;close.disabled=false}
+    };
+    const packRow=row(button('导入整套美化',()=>packFile.click()),unapply,packFile);
+    controls.append(row(picker,add),field('展厅名',title),row(kind,skin),packRow,packState,
+        el('small','新厅先点完成，再到布展选人。双人按顺序两两成对，落单者不展出。'),pairs,
+        upload('back','展厅背景'),upload('decor','前景装饰 · 透明 PNG / WebP'),upload('music','循环音乐'),
+        el('h4','私人画框与铭牌'),field('选择人设',person),row(preview,style,tint),
+        upload('frame','专属画框 · 中间透明的 3:4 PNG / WebP'),field('铭牌题记',text),
+        el('small','上传的画框优先显示，移除后恢复内置样式。修改自动保存，素材仅保存在当前浏览器。'));
+    function fill(focus){showPack();
         options(picker,rooms.map(r=>[r.key,r.title]));picker.value=room.key;
         title.value=room.title;kind.value=room.duo?'pair':'solo';skin.value=room.skin||'classic';
         fillMembers(focus);controls.scrollTop=0;
@@ -195,13 +257,14 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
         if(!settings.wholeTheme?.music&&!room.music&&!room.themePack?.music)return notify('先在展厅里上传音乐。');
         const version=++musicVersion;
         try{
-            const blob=await readAsset(settings.wholeTheme?.music||room.music||room.themePack?.music);if(version!==musicVersion)return;
+            const blob=await readAsset(room.music||settings.wholeTheme?.music||room.themePack?.music);if(version!==musicVersion)return;
             if(!blob)throw Error();
             pauseTheme();player.src=musicUrl=URL.createObjectURL(blob);await player.play();
             if(version===musicVersion)sound.textContent='Ⅱ';
         }catch{if(version===musicVersion){stop();notify('音乐无法播放，请重新上传或点音乐按钮。')}}
     }
-    return {open,sound,stop,art,decorate,room:()=>room,isOpen:()=>!panel.hidden,
+    return {switchRoom,open,sound,stop,art,decorate,room:()=>room,isOpen:()=>!panel.hidden,
         close(){panel.hidden=true;releaseSample();stop()},
         play(){if((settings.wholeTheme?.music||room.music||room.themePack?.music)&&!musicUrl)toggleSound()}};
 }
+

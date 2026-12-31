@@ -53,7 +53,7 @@ export function plateEditor({settings,readAsset,storeAsset,deleteAsset,notify,ha
     const panel=el('div',null,'plate-controls'),actions=el('div',null,'plate-actions');
     const points=new Map();
     let record,owner,base,dirty=false;
-    panel.hidden=true;panel.append(el('small','单指拖动名牌 · 双指缩放'));
+    panel.hidden=true;panel.append(el('small','单指拖动名牌 · 双指缩放'));hall.append(panel);
     function control(label,min,max,field,unit){
         const row=el('div'),range=el('input'),out=el('output');
         range.type='range';range.min=min;range.max=max;range.step=1;
@@ -299,19 +299,32 @@ export function plateEditor({settings,readAsset,storeAsset,deleteAsset,notify,ha
     }
     part.onchange=()=>{removeLine.textContent='删除此行';link.value='';paintText()};font.onchange=()=>letter({font:font.value});
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
-    let url='',revision=0;
+    let url='',revision=0,shown='';
     async function paintArt(){
-        const token=++revision,id=(record&&settings?.wholeTheme?.plate)||record?.art||(record&&owner.themePack?.plate);
-        if(url)URL.revokeObjectURL(url);
-        url='';plaque.classList.remove('has-art');plaque.style.backgroundImage='';
+        const token=++revision,id=record?.art||(record&&settings?.wholeTheme?.plate)||(record&&owner.themePack?.plate);
         remove.hidden=!record?.art;
-        if(!id)return;
+        if(url&&shown===id)return;
+        function apply(next){
+            if(url)URL.revokeObjectURL(url);
+            url=next;shown=id;
+            plaque.classList.toggle('has-art',!!url);
+            plaque.style.backgroundImage=url?'url("'+url+'")':'';
+        }
+        if(!id){apply('');return}
+        let next;
         try{
             const blob=await readAsset(id);
-            if(token!==revision||!blob)return;
-            url=URL.createObjectURL(blob);plaque.classList.add('has-art');
-            plaque.style.backgroundImage='url("'+url+'")';
-        }catch{if(token===revision)notify('名牌底图读取失败，请重新上传。')}
+            if(token!==revision)return;
+            if(!blob){apply('');return}
+            next=URL.createObjectURL(blob);
+            const preload=el('img');preload.src=next;
+            if(preload.decode)await preload.decode();
+            if(token!==revision){URL.revokeObjectURL(next);return}
+            apply(next);
+        }catch{
+            if(next)URL.revokeObjectURL(next);
+            if(token===revision){apply('');notify('名牌底图读取失败，请重新上传。')}
+        }
     }
     function replaceArt(id){
         const old=record.art;record.art=id;dirty=true;commit();paintArt();

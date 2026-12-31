@@ -153,6 +153,12 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     slider.oninput=()=>zoom(Number(slider.value));
     tray.append(button('−',()=>zoom(+slider.value-5)),slider,button('＋',()=>zoom(+slider.value+5)),percent,
         button('复位',()=>zoom(100,true)),button('完成',()=>{close();schedule()}));
+    const pan=el("div",null,"pan-strip");
+    for(const [label,x,y] of [["←",-2,0],["↑",0,-2],["↓",0,2],["→",2,0]]){
+        const step=button(label,()=>{if(!selected||points.size)return;const p=jointPose(state(selected));update({...p,offsetX:Math.max(-60,Math.min(60,p.offsetX+x)),offsetY:Math.max(-40,Math.min(40,p.offsetY+y))});commit()});
+        step.className="pan-step";pan.append(step);
+    }
+    if(tray.appendChild)tray.appendChild(pan);
     hall.append(tray,sides,gapBar,angleBar);
     const point=e=>({x:e.clientX,y:e.clientY});
     function down(e,card){
@@ -185,13 +191,13 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         // Inner image movement is expressed in the rotated frame's local axes.
         const angle=layout?0:selected.layout?.angle||0;
         const pose=gesturePose(baseline.pose,localPoints(baseline.points,angle),localPoints([...points.values()],angle),baseline.width,baseline.height);
-        if(pinchOnly){pose.offsetX=baseline.pose.offsetX;pose.offsetY=baseline.pose.offsetY}
+        if(pinchOnly&&points.size>1){pose.offsetX=baseline.pose.offsetX;pose.offsetY=baseline.pose.offsetY}
         update(pose);e.preventDefault();
     }
     function up(e){
         if(!points.delete(e.pointerId))return false;
         const consumed=!!baseline;
-        if(!points.size)end();else if(selected)rebase();
+        if(!points.size)end();else if(selected){pinchOnly=false;rebase()}
         return consumed;
     }
     function cancel(e){if(points.has(e.pointerId))end()}

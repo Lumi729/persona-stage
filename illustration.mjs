@@ -1,6 +1,6 @@
-import {moodOf} from './journal.mjs?v=0414';
+import {moodOf} from './journal.mjs?v=0428';
 // Reuse only stateless helpers. The Bad Cat panel, archive and request queue are never modified.
-import {loadMeow,picturePayload,applyReferences} from './fitting.mjs?v=0414';
+import {loadMeow,picturePayload,applyReferences} from './fitting.mjs?v=0428';
 import {pairKey} from './rooms.mjs?v=0411';
 
 export function readCast(c,pair,active,profile){
@@ -13,8 +13,13 @@ export function readCast(c,pair,active,profile){
     const charText=card.description||card.data?.description||c.extensionSettings?.meow_people?.['card:'+pair.avatar]?.text||'';
     return {user,character:card.name||card.data?.name||'Char',userText, charText};
 }
+function validAlbum(key,pair){
+    const base=pairKey([pair.user,'char/'+pair.avatar]);
+    if(key===base)return true;
+    try{const tuple=JSON.parse(key);return tuple[0]==='book'&&tuple[1]===base}catch{return false}
+}
 export function belongsTo(item,pair,key){
-    if(!pair||item?.type!=='moment'||key!==pairKey([pair.user,'char/'+pair.avatar]))return false;
+    if(!pair||item?.type!=='moment'||!validAlbum(key,pair))return false;
     try{
         const tuple=JSON.parse(item.source);
         return Array.isArray(tuple)&&tuple.length===3&&tuple[0]===pair.user&&tuple[1]===pair.avatar;
@@ -30,20 +35,22 @@ export function illustrationRequest(api,secondary,cast,item){
     const parts=[{id:'memory',name:cast.user+' × '+cast.character,part:'双人纪念插画',
         text:[item.title,'情绪：'+moodOf(item),item.text].filter(Boolean).join('\n')}];
     const preset=(secondary.preset||api.TAG_PRESET)+(secondary.character_mode?'\n本次 characters 必须恰好包含两项，依次是 User 与 Char。':'')+'\n本次画一幅双人纪念插画。只画资料中的 User 与 Char，两人同时入画，各自保留外貌特征。画面动作、环境和情绪取自本段回忆，不把名牌、说明或文字画进图里。';
-    const request=api.buildTagRequest({...secondary,preset,appearance,original_context:''},parts,1);
+    const request=api.buildTagRequest({...secondary,preset,appearance,original_context:item.excerpt||''},parts,1);
     if(JSON.stringify(request).length>150000)throw Error('人设过长，请在预览中精简。');
     return request;
 }
-export async function paintMemory({api,request,characterMode,base,advanced,route,refs,headers,signal,check,progress,fetcher=fetch}){
+export async function paintMemory({reuse,onScene,api,request,characterMode,base,advanced,route,refs,headers,signal,check,progress,fetcher=fetch}){
     const guard=()=>{signal.throwIfAborted();check();route.verify()};
-    guard();progress('正在生成双人画面 Tags…');
+    let scene=reuse;guard();if(!scene){progress('正在生成双人画面 Tags…');
     const response=await fetcher('/api/backends/chat-completions/generate',{method:'POST',headers,body:JSON.stringify(request),
         signal:AbortSignal.any([signal,AbortSignal.timeout(120000)])});
     if(!response.ok)throw Error('副 API 返回 HTTP '+response.status);
     const choice=(await response.json()).choices?.[0];guard();
     if(choice?.finish_reason==='length')throw Error('Tags 输出被截断，未调用绘图服务。');
-    const [scene]=api.parseScenes(choice?.message?.content,['memory'],1,characterMode);
+    [scene]=api.parseScenes(choice?.message?.content,['memory'],1,characterMode);
     if(characterMode&&scene.characters?.length!==2)throw Error('多角色模式未返回两个人物的独立 Tags，未发起绘图。');
+    }
+    onScene?.(scene);
     // Image-compatible relays consume only the flat prompt, not NovelAI caption arrays.
     const flat=route.url?.endsWith('/images/generations')&&scene.characters?.length;
     const drawing=flat?{...scene,characters:[],prompt:[scene.prompt,...scene.characters.map(x=>x.prompt)].join(', ')}:scene;
@@ -74,7 +81,8 @@ export function createIllustrator({getContext,active,profile,settings,save,store
         const scope=ext.meow_gallery_scope;
         const signature=JSON.stringify([item.title,item.mood,item.text]);
         const valid=()=>settings.pairAlbums?.[key]?.find(x=>x.id===item.id&&belongsTo(x,pair,key)&&JSON.stringify([x.title,x.mood,x.text])===signature);
-        async function draw(userText,charText,progress){
+        const tags=structuredClone(ext.meow_tag_profiles||[]),presets=structuredClone(ext.meow_presets||[]);
+        async function draw(userText,charText,progress,opts={}){
             if(job)throw Error('已有一张回忆插画正在生成。');
             const controller=new AbortController();job=controller;
             const check=()=>{
@@ -85,19 +93,23 @@ export function createIllustrator({getContext,active,profile,settings,save,store
             try{
                 check();route.verify();
                 const api=await loadMeow().catch(()=>{throw Error('无法加载猫猫组件，请检查 meow 安装目录。')});
-                const request=illustrationRequest(api,secondary,{...cast,userText,charText},item);
+                const preset=tags.find(v=>v.id===opts.tag),style=presets.find(v=>v.id===opts.draw);
+                const params=style?{...base,...api.cleanPreset(style.settings)}:base;
+                const request=opts.reuse?null:illustrationRequest(api,{...secondary,preset:preset?.preset||secondary.preset},{...cast,userText,charText},{...item,excerpt:opts.excerpt});
+                let generated;
                 const refs=scope?structuredClone(await api.galleryStore(scope+':tools').list()):[];
                 check();route.verify();
-                if(!confirm('将预览的两份人设和这段回忆发给猫猫副 API，再将生成的 Tags 和启用的参考素材发给'+(route.url||'当前 NovelAI 通道')+'生成一张插画，可能消耗两项额度。继续吗？'))return false;
-                const blob=await paintMemory({api,request,characterMode:!!secondary.character_mode,base,advanced,route,refs,headers:getContext().getRequestHeaders(),signal:controller.signal,check,progress});
+                if(!confirm(opts.reuse?'用所选历史 Tags 和绘图配置重绘一张，会消耗绘图额度。继续？':'将预览的两份人设、所选原文和这段回忆发给猫猫副 API，再将生成的 Tags 和启用的参考素材发给'+(route.url||'当前 NovelAI 通道')+'生成一张插画，可能消耗两项额度。继续吗？'))return false;
+                const blob=await paintMemory({reuse:opts.reuse,onScene:scene=>generated=scene,api,request,characterMode:!!secondary.character_mode,base:params,advanced:style?.advanced||advanced,route,refs,headers:getContext().getRequestHeaders(),signal:controller.signal,check,progress});
                 check();asset=await storeAsset(blob);check();
                 const record=valid();record.illustrations??=[];record.illustrations.push(asset);
+                (record.artHistory??=[]).push({asset,date:new Date().toISOString(),tag:preset?.name||'猫猫当前预设',draw:style?.name||params.model,tagId:opts.tag,drawId:opts.draw,scene:generated});
                 save();asset=null;notify('插画已存回「'+record.title+'」。');return true;
             }finally{
                 job=null;if(asset)deleteAsset(asset).catch(()=>{});
             }
         }
-        return {cast,draw,channel:route.url||'当前 NovelAI 通道',model:secondary.model};
+        return {cast,draw,tags,presets,channel:route.url||'当前 NovelAI 通道',model:secondary.model};
     }
     return {preview,busy:()=>!!job,stop:()=>job?.abort()};
 }

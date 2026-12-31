@@ -36,3 +36,7 @@ test('installed Meow: exact body order and fixed prompt composition',{skip:!exis
  const scene={prompt:'tags',negative_prompt:'uc'};
  assert.deepEqual(picturePayload(api,scene,config,{}),api.buildRequest({...config,prompt:'tags',extra_negative:api.combine('extra','uc')}));
 });
+test('per-person appearance survives wardrobe save and reopen',()=>{
+ const characters=[{name:'A',prompt:'green eyes',negative_prompt:'',x:.5,y:.5}];
+ assert.deepEqual(cleanOutfit(cleanOutfit({characters})).characters,characters);
+});
