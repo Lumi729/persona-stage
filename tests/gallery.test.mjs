@@ -62,3 +62,19 @@ test('quick scroll, long hold, edge scroll and cancelled drag',async t=>{
  list.scrollTop=0;handlers.touchstart(evt(25));await new Promise(r=>setTimeout(r,430));
  handlers.touchmove(evt(90));list.ontouchcancel();assert.equal(drops.length,1);assert.equal(frame,null);
 });
+import {roomsFor,worksFor} from '../rooms.mjs';
+test('first hall keeps previous selection, other halls have independent orders',()=>{
+ const settings={galleryOrder:['b','a']},all=['a','b','c'];
+ const rooms=roomsFor(settings);
+ rooms.push({key:'second',order:['c'],art:[]});
+ assert.deepEqual(worksFor(all,rooms[0]),[['b'],['a']]);
+ assert.deepEqual(worksFor(all,roomsFor(JSON.parse(JSON.stringify(settings)))[1]),[['c']]);
+ assert.deepEqual(worksFor(all,roomsFor({galleryOrder:[]})[0]),[]);
+ assert.deepEqual(worksFor(all,roomsFor({})[0]),[['a'],['b'],['c']]);
+});
+test('pairs stay together across missing portraits and unpaired entries wait',()=>{
+ const room={duo:true,order:['a','b','c','d','e']};
+ assert.deepEqual(worksFor(['a','b','c','d','e'],room),[['a','b'],['c','d']]);
+ assert.deepEqual(worksFor(['b','c','d','e'],room),[['c','d']]);
+ assert.deepEqual(worksFor(['a','c','e'],room),[]);
+});

@@ -130,7 +130,7 @@
 .window .louvre .museum-foot button{font:26px Georgia;width:40px;height:40px;padding:0}
 .salon{position:relative;touch-action:pan-y;user-select:none;perspective:950px;container-type:size}
 .window .louvre .masterpiece{position:absolute;inset:0;margin:auto;width:min(66cqw,62cqh);height:min(88cqw,82.67cqh);aspect-ratio:3/4;padding:clamp(8px,3cqw,18px);border-radius:2px;border:2px solid #ebc281;background:linear-gradient(135deg,#6c371b,#ffebb1 18%,#8d5224 36%,#f8d990 60%,#693510 86%,#f4c675);box-shadow:0 16px 25px #190a0e88,inset 0 0 0 2px #7b471f,inset 0 0 0 4px #ffe3a9;transition:transform .52s ease,filter .52s,opacity .45s;transform:translateX(0);z-index:2;overflow:visible}
-.masterpiece span{display:block;position:absolute;inset:5%;overflow:hidden;background:radial-gradient(#fff2d4,#be9075);outline:3px double #633e22;box-shadow:0 0 0 4px #ffe7a9}
+.masterpiece :where(span:not(.art-mount)){display:block;position:absolute;inset:5%;overflow:hidden;background:radial-gradient(#fff2d4,#be9075);outline:3px double #633e22;box-shadow:0 0 0 4px #ffe7a9}
 .masterpiece img{width:100%;height:100%;object-fit:cover;pointer-events:none;transform-origin:center bottom}
 .window .louvre .masterpiece:not([data-place="0"]){transform:translateX(calc(var(--side)*106%)) rotateY(calc(var(--side)*-18deg)) scale(.83);filter:brightness(.66);z-index:1;--side:1}
 .window .louvre button.masterpiece[data-place^="-"]{--side:-1}
@@ -167,3 +167,49 @@
 .art-row.lifting label{cursor:grabbing}
 .art-row.drop-before{box-shadow:inset 0 3px #ab6424}
 .art-row.drop-after{box-shadow:inset 0 -3px #ab6424}
+.window .louvre:not([hidden]){grid-template-rows:auto auto minmax(0,1fr) auto auto;isolation:isolate}
+.window .louvre[data-skin=night]{background:radial-gradient(ellipse at 50% 0,#666689,#232843 62%,#111325)}
+.window .louvre[data-skin=pearl]{background:radial-gradient(ellipse at 50% 0,#fffdf5,#e7d3c9 60%,#c0a190);color:#5a3730}
+.window .louvre[data-skin=forest]{background:radial-gradient(ellipse at 50% 0,#638777,#214740 58%,#0b2525)}
+.hall-scenery,.hall-veil{position:absolute;inset:0;background:center/cover no-repeat;pointer-events:none;z-index:-1}
+.hall-veil{z-index:2;background-size:100% 100%}
+.louvre .museum-head,.hall-controls,.museum-foot,.museum-tip{position:relative;z-index:3}
+.louvre .museum-head{background:linear-gradient(#321c2559,transparent);color:#fff6da;text-shadow:0 1px 4px #381625}
+.louvre .museum-head span{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.hall-controls{display:flex;gap:8px;justify-content:center}
+.window .hall-controls button{font-size:12px;background:#311e28ad;border:1px solid #f5d48d77;color:#fff2d4;border-radius:18px;padding:5px 14px}
+.museum-tip{text-shadow:0 1px 4px #321c25}
+.window .louvre button.masterpiece{display:flex;align-items:center;gap:2%;padding:0;background:none;border:none;box-shadow:none}
+:where(.masterpiece) span.art-mount,.sample-frame{display:block;position:relative;inset:auto;flex:1;min-width:0;aspect-ratio:3/4;outline:0;border:2px solid #ebc281;background:linear-gradient(135deg,#6c371b,#ffebb1 18%,#8d5224 36%,#f8d990 60%,#693510 86%,#f4c675);box-shadow:0 10px 20px #190a0e77,inset 0 0 0 2px #7b471f,inset 0 0 0 4px #ffe3a9;overflow:hidden}
+.art-mount[data-trim=silver],.sample-frame[data-trim=silver]{border-radius:50%;background:linear-gradient(130deg,#878291,#fff,#a6a5ba,#fff);border-color:#eeedfa;box-shadow:0 8px 22px #181c3844,inset 0 0 0 2px #898097}
+.art-mount[data-trim=silver]>span,.sample-frame[data-trim=silver]>img:first-child{border-radius:50%}
+.art-mount[data-trim=wood],.sample-frame[data-trim=wood]{background:repeating-linear-gradient(107deg,#452618,#623621 4px,#382017 8px);box-shadow:inset 0 0 0 3px #391c14;border-color:#865539}
+.art-mount[data-trim=paint],.sample-frame[data-trim=paint]{background:var(--trim);box-shadow:inset 0 0 0 2px #ffffff88;border-color:var(--trim)}
+.masterpiece .art-mount:is(.custom-frame,[data-trim=bare]),.sample-frame:is(.custom-frame,[data-trim=bare]){border:0;border-radius:0;background:none;box-shadow:none}
+.masterpiece .art-mount:is(.custom-frame,[data-trim=bare])>span{inset:0;outline:0;border-radius:0;box-shadow:none;background:none}
+.art-mount.custom-frame>img.frame-art,.sample-frame>img.frame-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.window .louvre.diptych .masterpiece{width:min(88cqw,120cqh);height:min(57.5cqw,78.4cqh);aspect-ratio:auto}
+.museum-foot .inscription{white-space:normal;overflow-wrap:anywhere;letter-spacing:.03em;line-height:1.35;max-height:4.05em;overflow:auto}
+.museum-foot .inscription:empty{display:none}
+.window.touring.immersive{inset:0!important;width:100vw!important;height:100dvh!important;max-height:none;border:none;border-radius:0}
+.immersive header,.immersive .museum-head,.immersive .hall-controls,.immersive .museum-tip,.immersive .museum-foot button{display:none!important}
+.immersive .museum-foot{justify-content:center}
+.window.immersive .louvre:not([hidden]){grid-template-rows:minmax(0,1fr) auto}
+.room-manager:not([hidden]){position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;padding:12px;gap:10px;background:linear-gradient(#fff8ed,#f4e4d2);color:#5c382d;font:14px system-ui}
+.room-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 2px 14px;display:flex;flex-direction:column;gap:12px}
+.room-scroll>*{flex-shrink:0}
+.room-line{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.room-manager label{display:grid;gap:5px}
+.window .room-manager :is(input,select,button){color:#59362d;background:#fffaf1;border:1px solid #c6a479;border-radius:9px;min-height:35px;padding:6px;min-width:0;font:13px system-ui}
+.room-manager input,.room-manager select{width:100%}
+.room-manager button{white-space:nowrap;flex:none}
+.room-manager input[type=color]{width:42px;padding:2px}
+.room-manager h4{margin:8px 0 0}
+.room-manager small{line-height:1.6}
+.room-upload{display:grid;gap:5px}
+.room-upload button:disabled{opacity:.45}
+.sample-frame{flex:none;width:66px}
+.sample-frame>img:first-child{position:absolute;inset:5%;width:90%;height:90%;object-fit:cover}
+.sample-frame:is(.custom-frame,[data-trim=bare])>img:first-child{inset:0;width:100%;height:100%;border-radius:0}
+.art-row.pair-start{background:#d6a9671a}
+.art-row.pair-end{border-bottom:2px solid #bd9568}
