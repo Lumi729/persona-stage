@@ -14,6 +14,28 @@ export function plateEffects(style){
         paintOrder:s.level?'stroke fill':'',textShadow:shadows.join(', ')};
 }
 let fontSerial=0;
+export function shiftText(start,dx,dy,angle,size){
+    const a=angle*Math.PI/180,k=100/size;
+    return {tx:clamp(Math.round((start.tx||0)+k*(dx*Math.cos(a)+dy*Math.sin(a))),-300,300),
+        ty:clamp(Math.round((start.ty||0)+k*(dy*Math.cos(a)-dx*Math.sin(a))),-300,300)};
+}
+export async function downloadFont(link,signal){
+    let url;
+    try{url=new URL(link)}catch{}
+    if(url?.protocol!=='https:'||url.username||url.password)throw Error('请填写 HTTPS 字体文件直链。');
+    const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok||!response.body)throw Error('无法下载字体，请检查直链权限。');
+    const reader=response.body.getReader(),chunks=[];
+    let total=0;
+    for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        total+=value.byteLength;
+        if(total>32*1024*1024){await reader.cancel();throw Error('字体超过 32 MB。')}
+        chunks.push(value);
+    }
+    return new Blob(chunks);
+}
 export function plaqueState(room,members){
     const key=JSON.stringify([...members].sort());
     const old=room.plateLayouts?.[key];
@@ -72,7 +94,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         Object.assign(record,patch);dirty=true;render();commit();
     }
     function close(){
-        details.open=false;points.clear();base=null;commit();panel.hidden=true;
+        request?.abort();request=null;link.value='';textDrag=null;details.open=false;points.clear();base=null;commit();panel.hidden=true;
         hall.classList.remove('plate-editing');panel.classList.remove('dock-low');
     }
     function finish(){close();resume()}
@@ -140,36 +162,66 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
             }).catch(()=>{if(valid())notify(key+'字体读取失败，已使用备用字体，请重新上传。')});
         }
     }
-    fontFile.onchange=async()=>{
-        const blob=fontFile.files?.[0],key=part.value,token=generation;
-        fontFile.value='';
-        if(!blob||!record||addFont.disabled)return;
-        if(!/\.(ttf|otf|woff2?)$/i.test(blob.name)||blob.size>32*1024*1024)
+    const placement=[['tx','左右',300],['ty','上下',300],['tilt','旋转',180]].map(([key,title,max])=>{
+        const row=el('div'),slider=el('input'),out=el('output');
+        slider.type='range';slider.min=-max;slider.max=max;slider.step=1;
+        slider.setAttribute('aria-label','文字'+title);
+        slider.oninput=()=>letter({[key]:Number(slider.value)});
+        const step=n=>letter({[key]:clamp(Number(slider.value)+n,-max,max)});
+        row.append(el('span',title),button('−',()=>step(-1)),slider,button('＋',()=>step(1)),out);
+        return {row,sync(style){slider.value=style[key]||0;out.textContent=slider.value+(key==='tilt'?'°':'px')}};
+    });
+    const tools=el('div'),linkRow=el('div'),link=el('input');
+    tools.append(el('small','展开时可直接拖动文字'),button('文字归位',()=>letter({tx:0,ty:0,tilt:0})));
+    link.type='url';link.placeholder='HTTPS 字体文件直链';link.setAttribute('aria-label','字体链接');
+    const applyLink=button('导入链接',()=>importFont(null,link.value.trim()));
+    linkRow.append(link,applyLink);
+    let request,textDrag;
+    fontFile.onchange=()=>{
+        const blob=fontFile.files?.[0];fontFile.value='';
+        if(blob)return importFont(blob);
+    };
+    async function importFont(blob,source){
+        const key=part.value,token=generation;
+        if(!record||addFont.disabled)return;
+        if(blob&&(!/\.(ttf|otf|woff2?)$/i.test(blob.name)||blob.size>32*1024*1024))
             return notify('请选择 32 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。');
-        const valid=()=>token===generation&&key===part.value&&!panel.hidden;
-        addFont.disabled=true;part.disabled=true;delFont.disabled=true;
+        const controller=request=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),45000);
+        const valid=()=>token===generation&&key===part.value&&!panel.hidden&&request===controller;
+        link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=true;
+        applyLink.textContent='导入中…';
         let id;
         try{
+            if(!blob)blob=await downloadFont(source,controller.signal);
             const face=await decode(blob);
             if(!valid())return;
             id=await storeAsset(blob);
             if(!valid()){await deleteAsset(id);return}
             install(key,face);
-            letter({font:'自定义',fontId:id,filename:blob.name});
-        }catch{
+            letter({font:'自定义',fontId:id,filename:blob.name||'链接字体 · 已存本机'});
+            link.value='';
+        }catch(error){
             if(id&&record?.letters[key]?.fontId!==id)deleteAsset(id).catch(()=>{});
-            notify('字体未保存，请检查字体格式、浏览器支持和本机空间。');
-        }finally{addFont.disabled=false;part.disabled=false;delFont.disabled=false}
-    };
+            if(valid())notify(source!==undefined?(error.name==='Error'?error.message:'导入失败，请用允许跨域的字体文件直链，或下载后上传。'):'字体未保存，请检查字体格式、浏览器支持和本机空间。');
+        }finally{
+            clearTimeout(timer);
+            if(request===controller)request=null;
+            applyLink.textContent='导入链接';
+            link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=false;
+        }
+    }
     function paintText(){
         fields.forEach((key,i)=>{
             const node=plaque.children[i],style=record?.letters[key]||{};
+            node.style.transform=style.tx||style.ty||style.tilt?'translate('+(style.tx||0)+'px,'+(style.ty||0)+'px) rotate('+(style.tilt||0)+'deg)':'';
+            node.style.position=style.tx||style.ty||style.tilt?'relative':'';
             node.style.fontFamily=style.font==='自定义'?(faces.get(key)?.family||''):(fonts[style.font]||'');
             Object.assign(node.style,plateEffects(style));
             node.style.fontSize=style.px?style.px+'px':'';
             node.style.color=style.color||'';
             if(key===part.value){
-                rows.forEach(item=>item.sync(style));
+                [...rows,...placement].forEach(item=>item.sync(style));
                 custom.disabled=delFont.hidden=!style.fontId;
                 status.textContent=style.filename||'TTF / OTF / WOFF / WOFF2';
                 font.value=style.font||'默认';color.value=style.color||'#4b2c26';
@@ -189,7 +241,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         }
         dirty=true;paintText();render();commit();
     }
-    part.onchange=paintText;font.onchange=()=>letter({font:font.value});
+    part.onchange=()=>{link.value='';paintText()};font.onchange=()=>letter({font:font.value});
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
     let url='',revision=0;
     async function paintArt(){
@@ -227,22 +279,37 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     const artRow=el('div'),textRow=el('div'),sizeRow=el('div');
     artRow.append(upload,remove,file,el('small','建议透明横图 · ≤8 MB'));
     textRow.append(part,font,color);sizeRow.append(el('span','字号'),pixels,value,button('还原文字',()=>letter(null)));
-    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,sizeRow,fontRow,...rows.map(item=>item.row),el('small','每栏单独设置 · 强度为 0 关闭效果'));
+    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,tools,...placement.map(item=>item.row),sizeRow,fontRow,linkRow,...rows.map(item=>item.row),el('small','每栏单独设置 · 强度为 0 关闭效果'));
     panel.append(details);
     const xy=e=>({x:e.clientX,y:e.clientY});
     function rebase(){base={record:{...record},points:[...points.values()]}}
     hall.addEventListener('pointerdown',e=>{
-        if(panel.hidden||panel.contains(e.target)||e.button!==0||points.size>=2)return;
+        if(textDrag||panel.hidden||panel.contains(e.target)||e.button!==0||points.size>=2)return;
         e.stopPropagation();e.preventDefault();
-        hall.setPointerCapture(e.pointerId);points.set(e.pointerId,xy(e));rebase();
+        hall.setPointerCapture(e.pointerId);
+        const i=[...plaque.children].indexOf(e.target);
+        if(details.open&&i>=0&&!points.size&&!part.disabled){
+            const key=fields[i];
+            if(part.value!==key){part.value=key;part.onchange()}
+            textDrag={id:e.pointerId,key,start:record.letters[key]||{},...xy(e)};
+            return;
+        }
+        points.set(e.pointerId,xy(e));rebase();
     },true);
     hall.addEventListener('pointermove',e=>{
+        if(textDrag?.id===e.pointerId){
+            e.stopPropagation();
+            const {start,key,x,y}=textDrag;
+            record.letters={...record.letters,[key]:{...start,...shiftText(start,e.clientX-x,e.clientY-y,record.angle,record.size)}};
+            dirty=true;paintText();return;
+        }
         if(!points.has(e.pointerId))return;
         e.stopPropagation();points.set(e.pointerId,xy(e));
         record=dragPlate(base.record,base.points,[...points.values()],hall.clientWidth||1,hall.clientHeight||1);
         dirty=true;render();
     },true);
     function up(e){
+        if(textDrag?.id===e.pointerId){e.stopPropagation();textDrag=null;commit();return}
         if(!points.delete(e.pointerId))return;
         e.stopPropagation();if(points.size)rebase();else commit();
     }

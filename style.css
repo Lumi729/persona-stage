@@ -319,3 +319,7 @@
 .plate-design output{min-width:4ch}
 .plate-design input[type=range]{touch-action:pan-y}
 .plate-controls:has(.plate-design[open]) .plate-actions{position:sticky;top:-7px;background:#fff6ec;z-index:1;padding:4px 0}
+.plate-design input[type=url]{flex:1;min-width:90px;padding:7px;border:1px solid #d6b496;border-radius:8px;color:#63372d;background:#fffaf2;font-size:16px}
+.plate-design output{min-width:6ch}
+.plate-design button{flex-shrink:0}
+.plate-editing .museum-foot>div>*{touch-action:none;user-select:none}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragPlate,plaqueState,plateEffects} from '../plaque.mjs';
+import {dragPlate,plaqueState,plateEffects,shiftText,downloadFont} from '../plaque.mjs';
 
 test('plaque belongs to one room and pair regardless of side',()=>{
     const {key}=plaqueState({},['a','b']);
@@ -35,4 +35,20 @@ test('plate effects are independent, bounded and cleared at zero',()=>{
     assert.match(style.textShadow,/rgba\(255,0,0,0.25\)/);
     assert.match(style.textShadow,/rgba\(0,0,255,1\)/);
     assert.deepEqual(plateEffects({glow:0,shadow:-1}),{webkitTextStroke:'',paintOrder:'',textShadow:''});
+});
+
+test('text drag follows screen axes on a scaled and rotated plaque',()=>{
+    assert.deepEqual(shiftText({tx:4,ty:5},20,40,90,200),{tx:24,ty:-5});
+    assert.deepEqual(shiftText({},1000,-1000,0,50),{tx:300,ty:-300});
+});
+test('font downloads require HTTPS and omit credentials',async t=>{
+    const fetcher=t.mock.method(globalThis,'fetch',async(url,opts)=>{
+        assert.equal(opts.credentials,'omit');
+        assert.equal(opts.referrerPolicy,'no-referrer');
+        return new Response('woff');
+    });
+    await assert.rejects(downloadFont('http://example.org/font.ttf'));
+    await assert.rejects(downloadFont('https://pass@example.org/font.ttf'));
+    assert.equal(fetcher.mock.callCount(),0);
+    assert.equal(await (await downloadFont('https://example.org/font.woff')).text(),'woff');
 });
