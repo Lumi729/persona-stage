@@ -1,4 +1,4 @@
-import {createAlbum,setHallPhoto} from './album.mjs?v=0415';
+import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
 export function exhibition(all,order){
     const available=new Set(all);

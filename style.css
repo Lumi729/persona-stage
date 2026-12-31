@@ -256,3 +256,4 @@
 .moment-draft{border-top:1px dashed #c8a179;padding-top:5px}
 .moment-art .book-print button{font-size:11px}
 .window .keepsake .moment-art .book-print button:first-of-type{background:#824b46;color:#fff4df;font-size:13px;margin-top:9px}
+.window .keepsake .book-print .set-hall-cover{display:block;margin:9px auto 1px;background:#824b46;color:#fff4df}

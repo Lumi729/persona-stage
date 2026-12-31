@@ -21,16 +21,19 @@ export async function setHallPhoto({room,members,itemId,asset,settings,save,read
     if(!room?.duo||members?.length!==2)throw Error('请在双人展厅里设置合照。');
     const key=pairKey(members),previous=room.pairs?.[key];
     const records=()=>settings.pairAlbums?.[key]||[];
+    // sourceIllustration is the persisted source asset ID from 0.4.15.
+    const owns=(record,id)=>record.type==='photo'?record.asset===id:
+        record.type==='moment'&&record.illustrations?.includes(id);
     function check(){
-        if(!valid()||room.pairs?.[key]!==previous||!records().some(x=>x.type==='moment'&&x.id===itemId&&x.illustrations?.includes(asset)))
-            throw Error('展厅或原插画已变化，请重新选择。');
+        if(!valid()||room.pairs?.[key]!==previous||!records().some(x=>x.id===itemId&&owns(x,asset)))
+            throw Error('展厅或原图已变化，请重新选择。');
     }
     check();
     if(previous?.photo&&previous.sourceIllustration===asset&&await readAsset(previous.photo)){
         check();room.pairs[key]={...previous,joint:true};save();return false;
     }
     const blob=await readAsset(asset);
-    if(!blob)throw Error('本机找不到这张插画，原合照未更换。');
+    if(!blob)throw Error('本机找不到这张图片，原合照未更换。');
     check();
     const copy=await storeAsset(blob);
     let archived=false,discard='';
@@ -38,7 +41,7 @@ export async function setHallPhoto({room,members,itemId,asset,settings,save,read
         check();
         const old=previous?.photo;
         if(old&&old!==asset&&!records().some(x=>x.asset===old||x.illustrations?.includes(old))){
-            if(previous.sourceIllustration&&records().some(x=>x.illustrations?.includes(previous.sourceIllustration))){
+            if(previous.sourceIllustration&&records().some(x=>owns(x,previous.sourceIllustration))){
                 discard=old;
             }else{
                 records().unshift({type:'photo',id:crypto.randomUUID(),asset:old,date:localDay(),text:room.title+' · 原展厅合照'});
@@ -110,6 +113,16 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         const img=el('img');img.alt='纪念照片';img.src=URL.createObjectURL(blob);urls.push(img.src);
         img.onerror=()=>img.replaceWith(info('图片无法显示。'));placeholder.replaceWith(img);
     }
+    function coverButton(item,asset,removeButton){
+        const use=button('设为本厅合照',async()=>{
+            use.disabled=true;if(removeButton)removeButton.disabled=true;use.textContent='正在布展…';
+            try{await cover([...members],item.id,asset)}
+            catch(e){notify(e.message||'未能保存合照，请检查本机存储空间。')}
+            finally{use.disabled=false;if(removeButton)removeButton.disabled=false;use.textContent='设为本厅合照'}
+        });
+        use.className='set-hall-cover';
+        return use;
+    }
     function memoryArt(item,card){
         const host=el('div',null,'moment-art'),images=el('div'),tools=el('div');
         host.append(images,tools);card.append(host);
@@ -122,14 +135,7 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
                     item.illustrations=item.illustrations.filter(x=>x!==asset);save();
                     deleteAsset(asset).catch(()=>notify('图片清理失败。'));mat.remove();
                 });
-                const use=button('设为本厅合照',async()=>{
-                    use.disabled=removeImage.disabled=true;use.textContent='正在布展…';
-                    try{
-                        await cover([...members],item.id,asset);
-                    }catch(e){notify(e.message||'未能保存合照，请检查本机存储空间。')}
-                    finally{use.disabled=removeImage.disabled=false;use.textContent='设为本厅合照'}
-                });
-                picture(asset,mat);if(cover)mat.append(use);mat.append(removeImage);images.append(mat);
+                picture(asset,mat);if(cover)mat.append(coverButton(item,asset,removeImage));mat.append(removeImage);images.append(mat);
             }
         }
         display();
@@ -189,6 +195,7 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
                 card.append(el('small',localDay(item.date)+' · '+category+(item.undated?'（整理日）':'')));
                 if(item.type==='photo'){
                     const mat=el('div',null,'book-print');card.append(mat);picture(item.asset,mat);
+                    if(cover)mat.append(coverButton(item,item.asset));
                 }
                 if(item.type==='letter'||item.type==='mail')card.append(paper(item,item.chat|| (item.from?name(item.from):'来信')));
                 else if(item.type==='moment'){
@@ -291,7 +298,7 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         };
         page.append(file,upload,info('可多选 · PNG / JPG / WebP，每张 8 MB 以内。图片只保存在本机浏览器。'));
         const records=data().filter(x=>x.type==='photo');
-        if(scene.photo)records.push({asset:scene.photo,cover:true});
+        if(scene.photo&&!records.some(x=>x.asset===scene.sourceIllustration))records.push({asset:scene.photo,cover:true});
         if(!records.length){page.append(info('把你们的第一张照片放在这里吧。'));return}
         index=Math.min(index,records.length-1);
         const item=records[index],mat=el('div',null,'book-print'),nav=el('div',null,'book-nav');
@@ -300,10 +307,12 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
         if(records.length>1)page.append(nav);
         page.append(mat);picture(item.asset,mat);
         if(item.cover){page.append(info('本厅双人合照 · 在展厅里更换'));return}
+        const removePhoto=button('删除照片',()=>remove(item));
+        if(cover)mat.append(coverButton(item,item.asset,removePhoto));
         const date=dateInput(item.date),caption=el('textarea');caption.rows=2;caption.maxLength=500;caption.value=item.text;
         caption.placeholder='那天，我们……';
         date.onchange=()=>{item.date=date.value;save()};caption.oninput=()=>{item.text=caption.value;save()};
-        page.append(field('拍摄日期',date),field('照片题记 · 自动保存',caption),button('删除照片',()=>remove(item)));
+        page.append(field('拍摄日期',date),field('照片题记 · 自动保存',caption),removePhoto);
     }
     function dates(){
         if(scene.anniversary)page.append(info([scene.relation,scene.anniversary].filter(Boolean).join(' · ')));

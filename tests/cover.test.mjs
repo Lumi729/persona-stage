@@ -34,3 +34,17 @@ test('late result discarded after gallery switch',async()=>{
  await assert.rejects(setHallPhoto({...options,valid:()=>options.valid()}));
  assert.equal(room.pairs[key],old);assert.ok(!files.has('copy'));
 });
+test('album cover preserves caption and date without duplicating previous album photos',async()=>{
+ const {options,room,key,data,files}=fixture();
+ const photo={type:'photo',id:'p',asset:'upload',date:'2026-05-20',text:'海边'};
+ data.push({...photo});files.set('upload','beach');
+ const use={...options,itemId:'p',asset:'upload'};
+ await assert.rejects(setHallPhoto({...use,itemId:'m'}));
+ assert.equal(await setHallPhoto(use),true);
+ assert.deepEqual(data.find(x=>x.id==='p'),photo);
+ assert.equal(files.get(room.pairs[key].photo),'beach');
+ assert.equal(room.pairs[key].joint,true);
+ assert.equal(await setHallPhoto({...options,storeAsset:async b=>{files.set('second',b);return 'second'}}),false);
+ assert.equal(files.has('copy'),false);assert.equal(files.get('upload'),'beach');
+ assert.equal(data.filter(x=>x.type==='photo').length,2);
+});
