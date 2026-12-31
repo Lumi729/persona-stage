@@ -24,9 +24,14 @@ export function setupMobile({root,settings,save,show,el,button,notify,getPose,pu
         figure.addEventListener('lostpointercapture',e=>{if(points.has(e.pointerId))end()});
     }
     function controls(parent){
-        parent.append(el('h4','手机操作'),el('p','直接拖动立绘调整位置，双指缩放；悬浮星星拖动后会自动贴边。','hint'));
+        parent.append(el('h4','手机操作'),el('p','直接拖动立绘调整位置，双指缩放；悬浮镜按钮拖动后会自动贴边。','hint'));
         const row=el('label',null,'field'),input=el('input');input.type='checkbox';input.checked=settings.launcherHidden===true;input.onchange=()=>{settings.launcherHidden=input.checked;save();clampLaunch();notify(input.checked?'悬浮入口已隐藏，可从扩展设置重新打开。':'悬浮入口已显示。')};row.append(input,el('span','隐藏悬浮入口'));parent.append(row,button('重置悬浮入口位置',()=>{delete settings.launcherPosition;launch.style.left='';launch.style.top='';launch.style.right='';launch.style.bottom='';save();clampLaunch();notify('悬浮入口位置已重置。')}));
     }
     addEventListener('resize',clampLaunch);clampLaunch();
-    return {controls,apply,cancelGesture:end};
+    function resetLauncher(){
+        launch.style.removeProperty('left');launch.style.removeProperty('top');
+        launch.style.removeProperty('right');launch.style.removeProperty('bottom');
+        ignoreClick=false;drag=null;clampLaunch();
+    }
+    return {controls,apply,cancelGesture:end,resetLauncher};
 }

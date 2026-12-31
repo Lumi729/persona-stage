@@ -8,7 +8,7 @@ import { createOnlineMusic } from './online-music.mjs';
 const KEY='persona_stage';
 function boot(){if(document.getElementById('persona-stage-host'))return;const context=getContext();if(!context.extensionSettings)return console.error('[千梨镜] 酒馆扩展接口不可用');let settings=context.extensionSettings[KEY];if(!settings||typeof settings!=='object')settings=context.extensionSettings[KEY]={};settings.profiles??={};settings.uid??=crypto.randomUUID();const save=()=>getContext().saveSettingsDebounced();save();
 const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
-<button class="launch" title="打开千梨镜" aria-label="打开千梨镜">✧</button>
+<button class="launch" title="打开千梨镜" aria-label="打开千梨镜">镜</button>
 <section class="window hidden" aria-label="千梨镜"><header><button class="grip" aria-label="拖动展示台">⠿</button><strong>千梨镜</strong><div class="tools"><button data-action="edit" title="布景编辑">布景</button><button data-action="expand" title="展开或缩小">⛶</button><button data-action="hide" title="收起">－</button></div></header>
 <div class="stage"><div class="backdrop"></div><canvas></canvas><div class="looking"><div class="rim"></div><div class="crest">❧ ✧ ❧</div><div class="actors"><figure class="actor main"><img alt="当前人设"><figcaption></figcaption></figure><figure class="actor partner hidden"><img alt="同台人设"><figcaption></figcaption></figure></div></div><div class="empty hidden">先在酒馆创建或选择一个 user 人设吧。</div><div class="caption"><h2></h2><p class="quote"></p><p class="lyric"></p></div><div class="stage-top"><label><input class="follow" type="checkbox">跟随当前 user</label><button data-action="reflect" title="镜面与原布景切换">原景</button></div></div>
 <nav class="destinations"><button data-action="library">万象</button><button data-action="archive">档案</button><button data-action="wardrobe">衣橱</button><button data-action="letters">羁绊</button><button data-action="info">简介</button></nav><footer><button data-action="play">♫ 播放主题曲</button><span class="playtime"></span><button data-action="cheer">✧ 应援</button><button data-action="motion" title="暂停或恢复动态">动态 开</button></footer><div class="notice" role="status"></div>
@@ -50,7 +50,15 @@ async function syncMusic(id,p){
 }
 function stopAudio(){audio.pause();audio.removeAttribute('src');audio.load();$('.playtime').textContent='';$('.lyric').textContent='';$('[data-action=play]').textContent='♫ 播放主题曲'}
 async function render(){mobile.cancelGesture();const token=++revision;urls.forEach(URL.revokeObjectURL);urls=[];const p=profile(current),theme=styleFor(p);syncMusic(current,p);for(const key of ['accent','secondary','base'])win.style.setProperty('--'+key,theme[key]);win.style.setProperty('--radius',theme.radius+'px');win.style.setProperty('--type',theme.font==='serif'?'Georgia,"Songti SC",serif':'system-ui,"Microsoft YaHei",sans-serif');win.classList.toggle('light',p.theme==='candy');win.dataset.effect=theme.effect;$('.empty').classList.toggle('hidden',!!current);$('.main').classList.toggle('hidden',!current);$('.partner').classList.toggle('hidden',!partner);$('.actors').classList.toggle('duo',!!partner);$('.caption h2').textContent=current?displayName(current)+(partner?' × '+displayName(partner):''):'';$('.quote').textContent=p.quote;lines=parseLrc(p.musicMode==='online'?p.onlineMusic?.lyrics||'':p.lyrics);
-const entries=[[current,'.main'],[partner,'.partner']];for(const [id,selector] of entries){const figure=$(selector);if(!id)continue;const cfg=displayProfile(id);mobile.apply(figure,cfg);figure.style.opacity=cfg.opacity;const img=figure.querySelector('img');figure.classList.add('portrait');img.style.objectFit=cfg.fit;img.alt=displayName(id);figure.querySelector('figcaption').textContent=displayName(id);const avatar=getContext().getThumbnailUrl?.('persona',id)||'/User%20Avatars/'+encodeURIComponent(id);img.src=avatar;img.onerror=()=>{img.onerror=null;img.removeAttribute('src');notify('头像无法读取，可以在布景里添加立绘。')};const blob=await readAsset(cfg.image);if(token!==revision)return;if(blob){figure.classList.remove('portrait');const url=URL.createObjectURL(blob);urls.push(url);img.src=url}else if(cfg.image)notify('当前设备缺少立绘，请重新上传或导入对应布景包／衣柜。')}
+const entries=[[current,'.main'],[partner,'.partner']];for(const [id,selector] of entries){const figure=$(selector);if(!id)continue;const cfg=displayProfile(id);mobile.apply(figure,cfg);figure.style.opacity=cfg.opacity;const img=figure.querySelector('img');figure.classList.add('portrait');img.style.objectFit=cfg.fit;img.alt=displayName(id);figure.querySelector('figcaption').textContent=displayName(id);const avatar='/User%20Avatars/'+encodeURIComponent(id);
+img.onerror=()=>{
+    if(token!==revision)return;
+    const thumb=getContext().getThumbnailUrl?.('persona',id);
+    if(thumb && img.getAttribute('src')===avatar && thumb!==avatar){img.src=thumb;return}
+    img.onerror=null;img.removeAttribute('src');notify('头像无法读取，可以在布景里添加立绘。')
+};
+img.src=avatar;
+const blob=await readAsset(cfg.image);if(token!==revision)return;if(blob){figure.classList.remove('portrait');const url=URL.createObjectURL(blob);urls.push(url);img.src=url}else if(cfg.image)notify('当前设备缺少立绘，请重新上传或导入对应布景包／衣柜。')}
 $('.backdrop').style.backgroundImage='none';const bg=await readAsset(p.background);if(token!==revision)return;if(bg){const url=URL.createObjectURL(bg);urls.push(url);$('.backdrop').style.backgroundImage=`url("${url}")`}if(token!==revision)return;redraw();}
 function show(){opened=true;win.classList.remove('hidden');$('.launch').classList.add('hidden');clamp();startAnimation()}function hide(){online.cleanup();mobile.cancelGesture();opened=false;win.classList.add('hidden');$('.launch').classList.remove('hidden');audio.pause();$('[data-action=play]').textContent='♫ 播放主题曲';cancelAnimationFrame(raf)}$('.launch').onclick=show;
 function showPanel(title){online.cleanup();wardrobe.cleanup();$('.panel-head h3').textContent=title;body.replaceChildren();panel.classList.remove('hidden')}
@@ -85,6 +93,18 @@ const gestureDrafts=new WeakMap();
 const mobile=setupMobile({root,settings,save,show,el,button,notify,getPose:figure=>gestureDrafts.get(figure)?.pose||displayProfile(figure.classList.contains('partner')?partner:current),putPose:(figure,p,commit)=>{const draft=gestureDrafts.get(figure),id=draft?.id||(figure.classList.contains('partner')?partner:current),outfitId=draft?draft.outfitId:wardrobe.active(id)?.id;if(!id)return;if(commit){gestureDrafts.delete(figure);if(outfitId)wardrobe.updatePose(id,poseOnly(p),outfitId);else put(id,{...profile(id),...poseOnly(p)})}else gestureDrafts.set(figure,{id,outfitId,pose:p})}});
 function refreshed(){online.cleanup();loadPersonas();if(!panel.classList.contains('hidden'))panel.classList.add('hidden')}for(const key of ['PERSONA_CHANGED','PERSONA_UPDATED','PERSONA_RENAMED','PERSONA_CREATED','PERSONA_DELETED','CHAT_CHANGED']){const ev=context.eventTypes?.[key];if(ev)context.eventSource.on(ev,refreshed)}if(context.eventTypes?.SETTINGS_UPDATED)context.eventSource.on(context.eventTypes.SETTINGS_UPDATED,()=>{const p=collectPersonas(getContext().powerUserSettings,active(),getContext().name1);if(JSON.stringify(p)!==JSON.stringify(personas))refreshed()});
 loadPersonas();win.classList.toggle('still',!motion);$('[data-action=motion]').textContent='动态 '+(motion?'开':'关');
+function mountWand(){
+    const menu=document.getElementById('extensionsMenu');
+    if(!menu||menu.querySelector('#qianli-wand'))return;
+    const item=button(null,show);
+    item.id='qianli-wand';
+    item.className='list-group-item flex-container flexGap5';
+    item.append(el('span','✧'),el('span','千梨镜'));
+    menu.append(item);
+}
+mountWand();
+// 酒馆可能在扩展启动之后才插入或重建魔法棒菜单。
+new MutationObserver(mountWand).observe(document.body,{childList:true});
 const mount=document.querySelector('#extensions_settings2')||document.querySelector('#extensions_settings');
 if(mount){
     const entry=el('div');
@@ -96,7 +116,13 @@ if(mount){
     const icon=el('span','✧','persona-stage-entry-icon');
     icon.setAttribute('aria-hidden','true');
     b.append(icon,el('span','打开千梨镜','persona-stage-entry-label'));
-    entry.append(b);
+    const restore=button('恢复悬浮入口',()=>{
+        settings.launcherHidden=false;
+        delete settings.launcherPosition;
+        save();mobile.resetLauncher();hide();
+    });
+    restore.className='menu_button';
+    entry.append(b,restore);
     mount.append(entry);
 }
 }

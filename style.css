@@ -65,3 +65,14 @@
 .window:not(.plain) .playtime{color:#5e4668}
 @media(max-height:510px){.window:not(.plain) .looking{inset:36px 0 38px;width:min(78%,max(60px,calc((100cqh - 74px)*.79)));max-height:calc(100% - 74px)}.crest,.caption p{display:none}.destinations,.window footer,.window header{padding:3px}.window .destinations button{padding:5px 0}}
 @media(prefers-reduced-motion:reduce){.window:not(.plain) .actors:after{animation:none}}
+
+/* Keep controls above fixed drawers and other extension launchers. */
+.launch{z-index:2147483645;right:10px;bottom:38dvh;background:radial-gradient(circle at 35% 25%,#fff,#f2dce9 60%,#c3b1dc);border:2px solid white;color:#654864;font:600 20px "Songti SC",serif;box-shadow:0 0 0 2px #9a83aa,0 5px 18px #3c144866}
+.window{z-index:2147483646}
+.panel-body .book-entry details{min-width:0;flex:1;margin:0;padding:3px;border:0}
+.book-entry summary{white-space:normal;line-height:1.6}
+.book-entry details div{margin-top:10px;max-height:35dvh;overflow:auto}
+.panel-body summary{overflow-wrap:anywhere}
+.panel-body details>.field{margin:12px 0}
+.panel-body details>.extract,.panel-body details>div{max-height:36dvh;overflow:auto}
+.panel-body details.letter>div{max-height:none}

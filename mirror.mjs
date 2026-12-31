@@ -37,33 +37,59 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
                 row.append(box,el('span',text));target.append(row);
             }
         }
-        body.append(el('h4','酒馆 User · 选择要加入的段落'),list);
-        choices(list,paragraphs(dataFor(id).description));
-        if(!list.childElementCount)list.append(el('p','暂无人设描述，可以直接填写。'));
-        const books=field('世界书 · 仅加载所选书目',el('select'));
+        const user=el('details'),world=el('details'),userLabel=el('summary'),worldLabel=el('summary');
+        const source=dataFor(id).description||'';
+        choices(list,paragraphs(source));
+        const boxes=[...list.querySelectorAll('input')];
+        const toggle=button('全选 User',()=>{
+            const check=!boxes.every(b=>b.checked);
+            boxes.forEach(b=>b.checked=check);counts();
+        });
+        function counts(){
+            const n=boxes.filter(b=>b.checked).length;
+            toggle.disabled=!boxes.length;
+            toggle.textContent=n&&n===boxes.length?'取消全选':'全选 User';
+            userLabel.textContent='酒馆 User · 已选 '+n+' / '+boxes.length;
+            worldLabel.textContent='世界书 · 已选 '+bookList.querySelectorAll('input:checked').length;
+        }
+        list.onchange=bookList.onchange=counts;
+        user.append(userLabel,list);world.append(worldLabel);
+        body.append(toggle,user,world);counts();
+        if(!boxes.length)list.append(el('p','暂无人设描述，可以直接填写。'));
+        const books=field('选择世界书',el('select'));
+        world.append(books.parentElement,bookList);
         books.add(new Option('选择世界书',''));
         const linked=c.powerUserSettings?.persona_descriptions?.[id]?.lorebook;
         for(const name of new Set([linked,...(c.getWorldInfoNames?.()||[])].filter(Boolean)))
             books.add(new Option(name+(name===linked?' · 已关联':''),name));
         let rev=0;
         books.onchange=async()=>{
-            const ticket=++rev;bookList.replaceChildren();
+            const ticket=++rev;bookList.replaceChildren();counts();
             if(!books.value)return;
             bookList.textContent='读取中…';
             try{
                 const data=await getContext().loadWorldInfo(books.value);
                 if(ticket!==rev || !bookList.isConnected)return;
                 const entries=Object.values(data?.entries||{}).filter(e=>!e.disable&&e.content?.trim());
-                choices(bookList,entries.map(e=>e.content));
+                bookList.replaceChildren();
+                for(const entry of entries){
+                    const row=el('div',null,'extract book-entry'),box=el('input'),fold=el('details');
+                    const title=String(entry.comment||entry.content.trim().split('\n')[0]).slice(0,54);
+                    box.type='checkbox';box.value=entry.content;box.setAttribute('aria-label',title);
+                    fold.append(el('summary',title),el('div',entry.content));
+                    row.append(box,fold);bookList.append(row);
+                }
                 if(!entries.length)bookList.textContent='没有可用条目';
             }catch{if(ticket===rev)bookList.textContent='读取失败，请重选世界书或手动填写。'}
         };
-        body.append(bookList,button('追加勾选内容',()=>{
+        body.append(button('追加勾选内容',()=>{
             const boxes=Array.from(body.querySelectorAll('.extract input:checked'));
             if(!boxes.length)return notify('请先勾选段落');
-            const value=[draft.value,...boxes.map(b=>b.value)].filter(Boolean).join('\n');
+            const all=list.querySelector('input:checked')&&!list.querySelector('input:not(:checked)');
+            const selected=all?[source,...boxes.filter(b=>bookList.contains(b)).map(b=>b.value)]:boxes.map(b=>b.value);
+            const value=[draft.value,...selected].filter(Boolean).join('\n');
             if(value.length>15000)return notify('超过 15000 字，请减少勾选内容');
-            draft.value=value;boxes.forEach(b=>b.checked=false);draft.focus();
+            draft.value=value;boxes.forEach(b=>b.checked=false);counts();user.open=world.open=false;draft.focus();
         }),button('保存到千梨镜',()=>{
             if(current()!==id||profile(id).description!==base)return notify('人设已变化，请重新打开档案');
             put(id,{...profile(id),description:draft.value});render();notify('档案已保存，酒馆原文未改动');
