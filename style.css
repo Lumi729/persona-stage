@@ -315,3 +315,7 @@
 .plate-design input[type=color]{flex:0 0 42px;height:32px;padding:2px;cursor:pointer}
 .plate-design input[type=file]{display:none}
 .louvre.plate-editing:has(.plate-design[open]){touch-action:auto}
+.plate-design small{overflow-wrap:anywhere;min-width:0}
+.plate-design output{min-width:4ch}
+.plate-design input[type=range]{touch-action:pan-y}
+.plate-controls:has(.plate-design[open]) .plate-actions{position:sticky;top:-7px;background:#fff6ec;z-index:1;padding:4px 0}

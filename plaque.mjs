@@ -1,4 +1,19 @@
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const effects=[['stroke','描边','#49253a'],['glow','发光','#ffbedf'],['shadow','阴影','#281828']];
+export function plateEffects(style){
+    const [s,g,d]=effects.map(([key,,fallback])=>{
+        const c=style[key+'Color'],level=clamp(Number(style[key])||0,0,100)/100;
+        const hex=/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
+        const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16));
+        return {level,hex,rgba:'rgba('+rgb.join(',')+','+level+')'};
+    });
+    const shadows=[];
+    if(g.level)shadows.push('0 0 3px '+g.rgba,'0 0 '+(4+12*g.level)+'px '+g.rgba);
+    if(d.level)shadows.push('1px 2px 3px '+d.rgba);
+    return {webkitTextStroke:s.level?(3*s.level).toFixed(2)+'px '+s.hex:'',
+        paintOrder:s.level?'stroke fill':'',textShadow:shadows.join(', ')};
+}
+let fontSerial=0;
 export function plaqueState(room,members){
     const key=JSON.stringify([...members].sort());
     const old=room.plateLayouts?.[key];
@@ -81,13 +96,82 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     options(part,fields,'调整文字');options(font,Object.keys(fonts),'名牌字体');
     color.type='color';color.setAttribute('aria-label','名牌字色');
     pixels.type='range';pixels.min=8;pixels.max=48;pixels.setAttribute('aria-label','名牌字号');
+    const rows=effects.map(([key,title,fallback])=>{
+        const row=el('div'),tint=el('input'),level=el('input'),out=el('output');
+        tint.type='color';level.type='range';level.min=0;level.max=100;
+        tint.setAttribute('aria-label',title+'颜色');level.setAttribute('aria-label',title+'强度');
+        tint.oninput=()=>letter({[key+'Color']:tint.value});
+        level.oninput=()=>letter({[key]:Number(level.value)});
+        row.append(el('span',title),tint,level,out);
+        return {row,sync(style){
+            tint.value=style[key+'Color']||fallback;level.value=style[key]||0;out.textContent=level.value+'%';
+        }};
+    });
+    const faces=new Map(),fontFile=el('input'),fontRow=el('div'),status=el('small');
+    const custom=el('option','上传字体');custom.value='自定义';font.append(custom);
+    const addFont=button('上传字体',()=>fontFile.click()),delFont=button('移除字体',()=>{
+        const style=record.letters[part.value];
+        letter({fontId:'',filename:'',font:style.font==='自定义'?'默认':style.font});
+    });
+    fontFile.type='file';fontFile.hidden=true;fontFile.accept='.ttf,.otf,.woff,.woff2';
+    fontRow.append(addFont,delFont,fontFile,status);
+    let generation=0;
+    function release(key){
+        const face=faces.get(key);
+        if(face)document.fonts.delete(face);
+        faces.delete(key);
+    }
+    async function decode(blob){
+        const face=new FontFace('QLPlate'+(++fontSerial),await blob.arrayBuffer());
+        return face.load();
+    }
+    function install(key,face){
+        release(key);document.fonts.add(face);faces.set(key,face);
+    }
+    function loadFonts(){
+        const token=++generation;
+        for(const key of fields){
+            release(key);
+            const id=record?.letters[key]?.fontId;
+            if(!id)continue;
+            const valid=()=>generation===token&&record?.letters[key]?.fontId===id;
+            readAsset(id).then(decode).then(face=>{
+                if(valid()){install(key,face);paintText();render()}
+            }).catch(()=>{if(valid())notify(key+'字体读取失败，已使用备用字体，请重新上传。')});
+        }
+    }
+    fontFile.onchange=async()=>{
+        const blob=fontFile.files?.[0],key=part.value,token=generation;
+        fontFile.value='';
+        if(!blob||!record||addFont.disabled)return;
+        if(!/\.(ttf|otf|woff2?)$/i.test(blob.name)||blob.size>32*1024*1024)
+            return notify('请选择 32 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。');
+        const valid=()=>token===generation&&key===part.value&&!panel.hidden;
+        addFont.disabled=true;part.disabled=true;delFont.disabled=true;
+        let id;
+        try{
+            const face=await decode(blob);
+            if(!valid())return;
+            id=await storeAsset(blob);
+            if(!valid()){await deleteAsset(id);return}
+            install(key,face);
+            letter({font:'自定义',fontId:id,filename:blob.name});
+        }catch{
+            if(id&&record?.letters[key]?.fontId!==id)deleteAsset(id).catch(()=>{});
+            notify('字体未保存，请检查字体格式、浏览器支持和本机空间。');
+        }finally{addFont.disabled=false;part.disabled=false;delFont.disabled=false}
+    };
     function paintText(){
         fields.forEach((key,i)=>{
             const node=plaque.children[i],style=record?.letters[key]||{};
-            node.style.fontFamily=fonts[style.font]||'';
+            node.style.fontFamily=style.font==='自定义'?(faces.get(key)?.family||''):(fonts[style.font]||'');
+            Object.assign(node.style,plateEffects(style));
             node.style.fontSize=style.px?style.px+'px':'';
             node.style.color=style.color||'';
             if(key===part.value){
+                rows.forEach(item=>item.sync(style));
+                custom.disabled=delFont.hidden=!style.fontId;
+                status.textContent=style.filename||'TTF / OTF / WOFF / WOFF2';
                 font.value=style.font||'默认';color.value=style.color||'#4b2c26';
                 pixels.value=style.px||Math.round(parseFloat(document.defaultView?.getComputedStyle(node).fontSize)||(i?11:16));
                 value.textContent=pixels.value+'px';
@@ -96,9 +180,14 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     }
     function letter(patch){
         if(!record)return;
-        const key=part.value;
-        record.letters={...record.letters,[key]:patch?{...record.letters[key],...patch}:{}};
-        dirty=true;paintText();commit();
+        const key=part.value,old=record.letters[key]?.fontId;
+        const reset=old?{fontId:old,filename:record.letters[key].filename}:{};
+        record.letters={...record.letters,[key]:patch?{...record.letters[key],...patch}:reset};
+        if(old&&old!==record.letters[key].fontId){
+            if(!record.letters[key].fontId)release(key);
+            deleteAsset(old).catch(()=>{});
+        }
+        dirty=true;paintText();render();commit();
     }
     part.onchange=paintText;font.onchange=()=>letter({font:font.value});
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
@@ -138,7 +227,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     const artRow=el('div'),textRow=el('div'),sizeRow=el('div');
     artRow.append(upload,remove,file,el('small','建议透明横图 · ≤8 MB'));
     textRow.append(part,font,color);sizeRow.append(el('span','字号'),pixels,value,button('还原文字',()=>letter(null)));
-    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,sizeRow,el('small','字体效果取决于设备已安装的字体'));
+    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,sizeRow,fontRow,...rows.map(item=>item.row),el('small','每栏单独设置 · 强度为 0 关闭效果'));
     panel.append(details);
     const xy=e=>({x:e.clientX,y:e.clientY});
     function rebase(){base={record:{...record},points:[...points.values()]}}
@@ -167,7 +256,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     }
     function bind(members){
         close();owner=room();record=members?.length?plaqueState(owner,members):null;
-        entry.hidden=!record;paintArt();paintText();render();
+        entry.hidden=!record;paintArt();loadFonts();paintText();render();
     }
     return {entry,bind,close,finish,editing:()=>!panel.hidden};
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragPlate,plaqueState} from '../plaque.mjs';
+import {dragPlate,plaqueState,plateEffects} from '../plaque.mjs';
 
 test('plaque belongs to one room and pair regardless of side',()=>{
     const {key}=plaqueState({},['a','b']);
@@ -27,4 +27,12 @@ test('plate art and independent typography survive movement and swapping',()=>{
     assert.equal(state.art,'image');
     assert.deepEqual(state.letters,letters);
     assert.deepEqual(plaqueState(room,['a']).letters,{});
+});
+
+test('plate effects are independent, bounded and cleared at zero',()=>{
+    const style=plateEffects({stroke:50,strokeColor:'#abcdef',glow:25,glowColor:'#ff0000',shadow:110,shadowColor:'#0000ff'});
+    assert.equal(style.webkitTextStroke,'1.50px #abcdef');
+    assert.match(style.textShadow,/rgba\(255,0,0,0.25\)/);
+    assert.match(style.textShadow,/rgba\(0,0,255,1\)/);
+    assert.deepEqual(plateEffects({glow:0,shadow:-1}),{webkitTextStroke:'',paintOrder:'',textShadow:''});
 });
