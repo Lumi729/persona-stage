@@ -122,3 +122,24 @@
 .pose-tray output{min-width:4ch;text-align:center}
 .pose-tray button{font-size:12px;white-space:nowrap;padding:7px;min-height:32px}
 @media(prefers-reduced-motion:reduce){.window:not(.plain):not(.still) .actors:after{animation:none}}
+.window.touring .destinations,.window.touring footer,.window.touring .stage>:not(.louvre){display:none}
+.window .louvre:not([hidden]){position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#fff4d870,transparent 63%),repeating-linear-gradient(90deg,#ffffff06 0 1px,transparent 1px 7px),linear-gradient(#634445,#996a61 72%,#583939 72.4%,#291d27);color:#fff2ce;font-family:Georgia,"Songti SC",serif}
+.museum-head,.museum-foot{display:flex;align-items:center;justify-content:space-between;padding:12px 5%;gap:10px}
+.museum-head span{font-size:17px;letter-spacing:.22em}
+.window .louvre .museum-head button,.window .louvre .museum-foot button{background:#39232866;color:#ffe9ba;border:1px solid #f7cf9277;border-radius:30px;padding:7px 12px;font-size:13px}
+.window .louvre .museum-foot button{font:26px Georgia;width:40px;height:40px;padding:0}
+.salon{position:relative;touch-action:pan-y;user-select:none;perspective:950px;container-type:size}
+.window .louvre .masterpiece{position:absolute;inset:0;margin:auto;width:min(66cqw,62cqh);height:min(88cqw,82.67cqh);aspect-ratio:3/4;padding:clamp(8px,3cqw,18px);border-radius:2px;border:2px solid #ebc281;background:linear-gradient(135deg,#6c371b,#ffebb1 18%,#8d5224 36%,#f8d990 60%,#693510 86%,#f4c675);box-shadow:0 16px 25px #190a0e88,inset 0 0 0 2px #7b471f,inset 0 0 0 4px #ffe3a9;transition:transform .52s ease,filter .52s,opacity .45s;transform:translateX(0);z-index:2;overflow:visible}
+.masterpiece span{display:block;position:absolute;inset:5%;overflow:hidden;background:radial-gradient(#fff2d4,#be9075);outline:3px double #633e22;box-shadow:0 0 0 4px #ffe7a9}
+.masterpiece img{width:100%;height:100%;object-fit:cover;pointer-events:none;transform-origin:center bottom}
+.window .louvre .masterpiece:not([data-place="0"]){transform:translateX(calc(var(--side)*106%)) rotateY(calc(var(--side)*-18deg)) scale(.83);filter:brightness(.66);z-index:1;--side:1}
+.window .louvre button.masterpiece[data-place^="-"]{--side:-1}
+.window .louvre .masterpiece[data-place$="2"]{opacity:0;pointer-events:none;transform:translateX(calc(var(--side)*204%)) scale(.7)}
+.museum-foot>div{background:linear-gradient(110deg,#ba844c,#fff1bd,#daac69);border:3px double #774e32;color:#4b2c26;padding:6px 14px;min-width:42%;max-width:65%;text-align:center;box-shadow:0 5px 12px #200e1355}
+.museum-foot strong,.museum-foot small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.museum-foot small{letter-spacing:.16em;font-size:11px;margin-top:3px}
+.museum-tip{text-align:center;font-size:12px;padding-bottom:15px;color:#f8dbb9}
+@media(prefers-reduced-motion:reduce){.window .louvre .masterpiece{transition:none}}
+.window .stage-top{gap:4px;flex-wrap:wrap}
+.window .stage-top button{white-space:nowrap}
+.window.touring .stage{background:#583939}
