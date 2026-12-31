@@ -257,3 +257,8 @@
 .moment-art .book-print button{font-size:11px}
 .window .keepsake .moment-art .book-print button:first-of-type{background:#824b46;color:#fff4df;font-size:13px;margin-top:9px}
 .window .keepsake .book-print .set-hall-cover{display:block;margin:9px auto 1px;background:#824b46;color:#fff4df}
+.salon .masterpiece.joint[data-place="0"]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+.salon .masterpiece.joint img{-webkit-user-drag:none;pointer-events:none}
+.window .louvre .joint-tray:not([hidden]){inset:auto 3% 12px;background:#fff6e7;color:#5d382d;border:1px solid #e4c297;z-index:5}
+.window .louvre .joint-tray button{padding:6px;background:#fffaf1;border:1px solid #dab68e;color:#5d382d;border-radius:16px}
+.window .louvre .joint-tray input{accent-color:#945946}
