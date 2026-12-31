@@ -1,7 +1,7 @@
-import {plateEditor} from './plaque.mjs?v=0425';
+import {plateEditor} from './plaque.mjs?v=0426';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0420';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
-import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
+import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0426';
 export function exhibition(all,order){
     const available=new Set(all);
     return Array.isArray(order)?[...new Set(order)].filter(id=>available.has(id)):[...available];
@@ -83,8 +83,8 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         sceneUrls=[];
         for(const [layer,key] of [[scenery,'back'],[veil,'decor']]){
             layer.style.backgroundImage='';
-            if(hall.hidden||!room()[key])continue;
-            readAsset(room()[key]).then(blob=>{
+            const asset=room()[key]||room().themePack?.[key];if(hall.hidden||!asset)continue;
+            readAsset(asset).then(blob=>{
                 if(!blob||version!==sceneVersion)return;
                 const url=URL.createObjectURL(blob);sceneUrls.push(url);
                 layer.style.backgroundImage='url("'+url+'")';
@@ -213,7 +213,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
                 c.photo=img;c.asset=pair.photo;c.pair=pair;
                 c.mount=mount;c.layout=frameState(room(),members,null);applyFrames([c]);
                 applyJoint(img,jointPose(pair));syncZoom();
-                overlayFrame(c,mount,pair.jointFrame);
+                overlayFrame(c,mount,pair.jointFrame||room().themePack?.jointFrame);
             }).catch(()=>{if(!c.dead)split()});
         }else split();
         return c;
@@ -230,7 +230,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         const img=el('img'),mat=el('span'),mount=el('span',null,'art-mount'),config=manager.art(id);
         manager.decorate(mount,config);img.alt=name(id);img.draggable=false;
         mat.append(img);mount.append(mat);c.frame.append(mount);
-        overlayFrame(c,mount,config.frame);
+        overlayFrame(c,mount,config.frame||room().themePack?.frame);
         const cfg=isChar(id)?{}:profile(id),avatar=portraitUrl(id);
         const state=portraitState(room(),groups.get(c.id),id,cfg);
         const target={mount,layout:frameState(room(),groups.get(c.id),id),photo:img,pair:state,asset:state.photo,mirror:!!(cfg.image&&cfg.mirror)};

@@ -301,10 +301,10 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
     let url='',revision=0;
     async function paintArt(){
-        const token=++revision,id=record?.art;
+        const token=++revision,id=record?.art||(record&&owner.themePack?.plate);
         if(url)URL.revokeObjectURL(url);
         url='';plaque.classList.remove('has-art');plaque.style.backgroundImage='';
-        remove.hidden=!id;
+        remove.hidden=!record?.art;
         if(!id)return;
         try{
             const blob=await readAsset(id);
