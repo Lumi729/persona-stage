@@ -49,11 +49,11 @@ export function dragPlate(start,from,to,width,height){
     return {...start,x:start.x+(b.x-a.x)*100/width,y:start.y+(b.y-a.y)*100/height,
         size:clamp(Math.round(start.size*ratio),50,200)};
 }
-export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque,room,button,el,save,pause,resume}){
+export function plateEditor({settings,readAsset,storeAsset,deleteAsset,notify,hall,plaque,room,button,el,save,pause,resume}){
     const panel=el('div',null,'plate-controls'),actions=el('div',null,'plate-actions');
     const points=new Map();
     let record,owner,base,dirty=false;
-    panel.hidden=true;panel.append(el('small','单指拖动名牌 · 双指缩放'));hall.append(panel);
+    panel.hidden=true;panel.append(el('small','单指拖动名牌 · 双指缩放'));
     function control(label,min,max,field,unit){
         const row=el('div'),range=el('input'),out=el('output');
         range.type='range';range.min=min;range.max=max;range.step=1;
@@ -301,7 +301,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
     let url='',revision=0;
     async function paintArt(){
-        const token=++revision,id=record?.art||(record&&owner.themePack?.plate);
+        const token=++revision,id=(record&&settings?.wholeTheme?.plate)||record?.art||(record&&owner.themePack?.plate);
         if(url)URL.revokeObjectURL(url);
         url='';plaque.classList.remove('has-art');plaque.style.backgroundImage='';
         remove.hidden=!record?.art;

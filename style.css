@@ -328,3 +328,33 @@
 .plate-editing .plate-line.line-active{outline:1px dashed #bc874f;outline-offset:3px;z-index:2}
 .plate-design [hidden]{display:none!important}
 .plate-design input[type=text]{flex:1 1 120px;min-width:90px;padding:7px;border:1px solid #d6b496;border-radius:8px;color:#63372d;background:#fffaf2;font-size:16px}
+/* Moonlit jellyfish collection */
+.window.ocean{--ink:#384566;--paper:#f7f6ff;--accent:#976187!important;--secondary:#476798!important;--base:#f6f6ff!important;--type:"Songti SC","Noto Serif CJK SC",serif!important;color:#35456b;background:linear-gradient(120deg,#eef9ff,#fce8f6);border:1px solid #effbff;box-shadow:0 14px 50px #12234963,inset 0 0 0 3px #acbcd866}
+.window.ocean :is(header,footer,.destinations){background:linear-gradient(110deg,#e0f3ff,#fff8fe 50%,#f6dfee);border-color:#becce4;color:#39476a}
+.window.ocean .tools{gap:2px}
+.window.ocean .tools button{padding-inline:4px}
+.window.ocean .backdrop{background:var(--ql-back) center/cover!important;opacity:1}
+.window.ocean .backdrop:after{background:var(--ql-decor) center/100% 100%}
+.window.ocean [data-action=reflect],.window.ocean .crest{display:none}
+.window.ocean.shell-mirror .looking .rim{inset:-1%;border-radius:0;box-shadow:none;background:var(--ql-mirror) center/100% 100% no-repeat;z-index:4;pointer-events:none;filter:drop-shadow(0 5px 9px #001d4d66)}
+.window.ocean.shell-mirror .rim:before,.window.ocean.shell-mirror .rim:after{display:none}
+.window.ocean.shell-mirror .looking .actors{inset:5% 5.5% 6%;background:linear-gradient(160deg,#d2e8ff,#ffdff1)}
+.window.ocean:not(.plain) .caption{background:var(--ql-plate) center/100% 100% no-repeat;padding:10px 13%;color:#513d66}
+.window.ocean :is(.stage-top label,.stage-top button,.destinations button,footer button){color:#39486b;background:linear-gradient(#ffffffee,#e1ecfff2);border:1px solid #adbfd9;border-radius:24px;box-shadow:inset 0 0 0 2px #fff9}
+.window.ocean :is(.panel,.room-manager,.curator,.keepsake:not([hidden])){background:linear-gradient(165deg,#ecf6fff5,#fff6fcf5 55%,#e2ecffed),var(--ql-back) center/cover;color:#36436a;border-color:#cbbddb}
+.window.ocean .panel-head{background:linear-gradient(90deg,#1e386ccb,#54346840),var(--ql-back) center 7%/cover;color:white;text-shadow:0 1px 5px #18365e;border-bottom:2px solid #fff}
+.window.ocean .panel-head h3:before{content:'✧  ';color:#ffe3f5}
+.window.ocean .panel[data-page=万象] .panel-head{background-position:center,center 23%}
+.window.ocean .panel:is([data-page=衣柜],[data-page=新建],[data-page=编辑]) .panel-head{background-position:center,center 38%}
+.window.ocean .panel[data-page=羁绊] .panel-head{background-position:center,center 85%}
+.window.ocean :is(.panel-body,.room-manager,.curator,.book-page) :is(input:not([type=checkbox]),select,textarea){background:#ffffffdb;color:#354666;border:1px solid #bbcbe1;border-radius:12px;accent-color:#90759e}
+.window.ocean :is(.panel-body,.room-manager,.curator,.keepsake) button{color:#3a537c;background:linear-gradient(#fff,#e7efff);border:1px solid #b3c5e0;border-radius:18px}
+.window.ocean :is(.panel-body,.book-page) :is(details,.card,article,.music-card){background:#ffffffc4;border:1px solid #ccd7ea;border-radius:15px;box-shadow:0 4px 13px #334b8510;color:#35476d}
+.window.ocean .panel-body details.letter{background:repeating-linear-gradient(transparent 0 1.86em,#dccbe153 1.86em 1.9em),#fff8fc;border:3px double #d8bad5;color:#644561}
+.window.ocean .keepsake:not([hidden]){border:4px double #b8cce6;box-shadow:inset 9px 0 15px #677da629}
+.window.ocean .keepsake :is(.book-info,.love-days,summary){color:#714a79}
+.window.ocean .keepsake button[aria-pressed=true],.window.ocean .keepsake .moment-art button:first-child{background:#546a99;color:white}
+.window.ocean .louvre :is(.museum-head,.hall-controls,.museum-foot) button{color:#fff6fe;background:#213864bd;border:1px solid #dfedff99}
+.window.ocean .louvre .museum-foot>div.has-art{color:#543e63}
+.window.ocean .louvre .hall-scenery{opacity:1}
+.window .theme-switch{white-space:nowrap}
