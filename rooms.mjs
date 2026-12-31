@@ -108,7 +108,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
         function change(value){
             const old=(paired?selectedPair():frame?art(person.value):room)[key];
             if(paired){
-                patchPair({[key]:value,...(key==='photo'?{joint:!!value}:{})});loadPair();
+                patchPair({[key]:value,...(key==='photo'?{joint:!!value,sourceIllustration:''}:{})});loadPair();
             }else if(frame){updateArt({frame:value});sample()}else assign(key,value);
             if(music)stop();
             syncAssets();if(old)deleteAsset(old).catch(()=>{});

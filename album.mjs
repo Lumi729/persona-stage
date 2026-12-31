@@ -17,7 +17,47 @@ export function mailboxes(members,letters){
     }
     return result;
 }
-export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,illustrator,done}){
+export async function setHallPhoto({room,members,itemId,asset,settings,save,readAsset,storeAsset,deleteAsset,valid}){
+    if(!room?.duo||members?.length!==2)throw Error('请在双人展厅里设置合照。');
+    const key=pairKey(members),previous=room.pairs?.[key];
+    const records=()=>settings.pairAlbums?.[key]||[];
+    function check(){
+        if(!valid()||room.pairs?.[key]!==previous||!records().some(x=>x.type==='moment'&&x.id===itemId&&x.illustrations?.includes(asset)))
+            throw Error('展厅或原插画已变化，请重新选择。');
+    }
+    check();
+    if(previous?.photo&&previous.sourceIllustration===asset&&await readAsset(previous.photo)){
+        check();room.pairs[key]={...previous,joint:true};save();return false;
+    }
+    const blob=await readAsset(asset);
+    if(!blob)throw Error('本机找不到这张插画，原合照未更换。');
+    check();
+    const copy=await storeAsset(blob);
+    let archived=false,discard='';
+    try{
+        check();
+        const old=previous?.photo;
+        if(old&&old!==asset&&!records().some(x=>x.asset===old||x.illustrations?.includes(old))){
+            if(previous.sourceIllustration&&records().some(x=>x.illustrations?.includes(previous.sourceIllustration))){
+                discard=old;
+            }else{
+                records().unshift({type:'photo',id:crypto.randomUUID(),asset:old,date:localDay(),text:room.title+' · 原展厅合照'});
+                archived=true;
+            }
+        }
+        room.pairs??={};
+        room.pairs[key]={...previous,photo:copy,sourceIllustration:asset,joint:true};
+        try{save()}catch(e){
+            if(previous)room.pairs[key]=previous;else delete room.pairs[key];
+            if(archived)records().shift();
+            throw e;
+        }
+    }catch(e){await deleteAsset(copy).catch(()=>{});throw e}
+    if(discard)await deleteAsset(discard).catch(()=>{});
+    return archived;
+}
+
+export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,illustrator,cover,done}){
     const album=el('section',null,'keepsake'),title=el('strong'),tabs=el('div',null,'book-tabs'),page=el('div',null,'book-page');
     const header=el('div',null,'book-heading');
     header.append(title,button('回展厅',()=>{close();done()}));
@@ -82,7 +122,14 @@ export function createAlbum({hall,settings,save,el,button,name,notify,readAsset,
                     item.illustrations=item.illustrations.filter(x=>x!==asset);save();
                     deleteAsset(asset).catch(()=>notify('图片清理失败。'));mat.remove();
                 });
-                picture(asset,mat);mat.append(removeImage);images.append(mat);
+                const use=button('设为本厅合照',async()=>{
+                    use.disabled=removeImage.disabled=true;use.textContent='正在布展…';
+                    try{
+                        await cover([...members],item.id,asset);
+                    }catch(e){notify(e.message||'未能保存合照，请检查本机存储空间。')}
+                    finally{use.disabled=removeImage.disabled=false;use.textContent='设为本厅合照'}
+                });
+                picture(asset,mat);if(cover)mat.append(use);mat.append(removeImage);images.append(mat);
             }
         }
         display();

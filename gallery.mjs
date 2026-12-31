@@ -1,5 +1,5 @@
-import {createAlbum} from './album.mjs?v=0414';
-import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0411';
+import {createAlbum,setHallPhoto} from './album.mjs?v=0415';
+import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
 export function exhibition(all,order){
     const available=new Set(all);
     return Array.isArray(order)?[...new Set(order)].filter(id=>available.has(id)):[...available];
@@ -36,7 +36,16 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     const roomsButton=button('展厅',()=>manager.open(focus)),full=button('沉浸',()=>immerse(true));
     const strip=el('div',null,'hall-controls'),inscription=el('small',null,'inscription');
     strip.append(roomsButton,manager.sound,full);hall.insertBefore(strip,wall);plaque.insertBefore(inscription,number);
-    const album=createAlbum({illustrator,journal,hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,done:schedule});
+    async function cover(members,itemId,asset){
+        const target=room(),key=pairKey(members);
+        const valid=()=>album.isOpen()&&room()===target&&pairKey(groups.get(focus)||[])===key;
+        const archived=await setHallPhoto({room:target,members,itemId,asset,settings,save,readAsset,storeAsset,deleteAsset,valid});
+        if(valid()){
+            auto=false;refresh();
+            notify(archived?'已设为本厅合照，原合照已保留在相册。':'已设为本厅合照。');
+        }
+    }
+    const album=createAlbum({cover,illustrator,journal,hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,done:schedule});
     const book=button('纪念册',()=>{
         const members=groups.get(focus);
         if(members?.length!==2)return;
