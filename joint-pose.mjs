@@ -28,6 +28,11 @@ export function frameState(room,members,member){
         key,group,photo:key,
         get pose(){return room.framePoses?.[key]||{photo:key}},
         set pose(value){room.framePoses??={};room.framePoses[key]=value},
+        get angle(){return room.frameAngles?.[key]??0},
+        set angle(value){
+            room.frameAngles??={};
+            room.frameAngles[key]=Number.isFinite(value)?Math.max(-180,Math.min(180,Math.round(value))):0;
+        },
         get gap(){return room.frameGaps?.[group]??2},
         set gap(value){room.frameGaps??={};room.frameGaps[group]=Math.max(0,Math.min(30,value))}
     };
@@ -45,7 +50,10 @@ export function frameOffsets(states){
 }
 export function applyFrames(frames){
     const poses=frameOffsets(frames.map(f=>f.layout));
-    frames.forEach((f,i)=>applyJoint(f.mount,poses[i]));
+    frames.forEach((f,i)=>{
+        applyJoint(f.mount,poses[i]);
+        if(f.layout.angle)f.mount.style.transform+=' rotate('+f.layout.angle+'deg)';
+    });
 }
 
 // The wall retains its normal tap / swipe unless a hold or a pinch takes ownership.
@@ -66,6 +74,25 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         gapBar.hidden=!layout||!selected||targets().length!==2;
         if(!gapBar.hidden){gap.value=selected.layout.gap;amount.textContent=gap.value+'%'}
     }
+    const angleBar=el('div',null,'frame-angle'),angle=el('input'),degrees=el('output');
+    angle.type='range';angle.min=-180;angle.max=180;angle.step=1;
+    const minus=button('−',()=>rotate(selected.layout.angle-1));
+    const plus=button('＋',()=>rotate(selected.layout.angle+1));
+    minus.setAttribute?.('aria-label','逆时针一度');plus.setAttribute?.('aria-label','顺时针一度');
+    angleBar.append(el('span','角度'),minus,angle,plus,degrees,button('回正',()=>rotate(0)));
+    angleBar.hidden=true;
+    function syncAngle(){
+        angleBar.hidden=!layout||!selected;
+        if(angleBar.hidden)return;
+        angle.value=selected.layout.angle;
+        degrees.textContent=angle.value+'°';
+        angle.setAttribute('aria-label',(selected.photo.alt||'当前')+'画框角度');
+    }
+    function rotate(value){
+        if(!layout||!selected||points.size||!targets().includes(selected))return;
+        selected.layout.angle=value;syncAngle();renderLayout();save();
+    }
+    angle.oninput=()=>rotate(Number(angle.value));
     const sides=el('div',null,'joint-sides');
     const sideButtons=['左框','右框'].map((title,i)=>button(title,()=>{
         const target=targets()[i];if(!points.size&&target)open(target);
@@ -73,7 +100,7 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     sides.append(...sideButtons);sides.hidden=true;
     function highlight(card){
         selected?.mount?.classList.remove('pose-selected');
-        selected=card;syncGap();
+        selected=card;syncGap();syncAngle();
         hall.classList?.toggle('split-layout',!!card&&layout&&targets().length===2);
         if(!card){sides.hidden=true;return}
         card.mount?.classList.add('pose-selected');
@@ -126,7 +153,7 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     slider.oninput=()=>zoom(Number(slider.value));
     tray.append(button('−',()=>zoom(+slider.value-5)),slider,button('＋',()=>zoom(+slider.value+5)),percent,
         button('复位',()=>zoom(100,true)),button('完成',()=>{close();schedule()}));
-    hall.append(tray,sides,gapBar);
+    hall.append(tray,sides,gapBar,angleBar);
     const point=e=>({x:e.clientX,y:e.clientY});
     function down(e,card){
         if(!card?.photo||!targets().includes(card)||points.size>=2)return false;
@@ -155,7 +182,9 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
             return;
         }
         points.set(e.pointerId,p);
-        const pose=gesturePose(baseline.pose,baseline.points,[...points.values()],baseline.width,baseline.height);
+        // Inner image movement is expressed in the rotated frame's local axes.
+        const angle=layout?0:selected.layout?.angle||0;
+        const pose=gesturePose(baseline.pose,localPoints(baseline.points,angle),localPoints([...points.values()],angle),baseline.width,baseline.height);
         if(pinchOnly){pose.offsetX=baseline.pose.offsetX;pose.offsetY=baseline.pose.offsetY}
         update(pose);e.preventDefault();
     }
@@ -174,4 +203,10 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         layout=frameMode;hall.classList?.toggle('frame-editing',layout);open(target);
     }
     return {down,up,cancel,close,editing:()=>!!selected,open:()=>begin(),layout:()=>begin(true)};
+}
+
+export function localPoints(points,angle){
+    if(!angle)return points;
+    const radians=angle*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
+    return points.map(({x,y})=>({x:x*cos+y*sin,y:y*cos-x*sin}));
 }

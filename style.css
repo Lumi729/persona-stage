@@ -279,3 +279,13 @@
 .split-layout .joint-sides:not([hidden]){top:9px;bottom:auto}
 .split-layout .museum-head{visibility:hidden}
 .frame-editing .museum-foot,.frame-editing .museum-tip{visibility:hidden}
+.window .louvre.frame-editing:not([hidden]){grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
+.frame-editing .museum-foot,.frame-editing .museum-tip{display:none}
+.frame-editing .salon{grid-row:3}
+.window .louvre.frame-editing .joint-tray:not([hidden]),.frame-editing .frame-gap:not([hidden]),.frame-angle:not([hidden]){position:relative;inset:auto;display:flex;align-items:center;gap:5px;z-index:5;min-width:0;margin:2px 3%;padding:4px 8px;border-radius:18px;background:#fff6e7;color:#613c2b;font:12px system-ui;border:1px solid #dab68e}
+.frame-angle{grid-row:4}
+.frame-editing .frame-gap{grid-row:5}
+.window .louvre.frame-editing .joint-tray:not([hidden]){grid-row:6;margin-bottom:7px}
+.frame-angle input{flex:1;min-width:0;width:0;accent-color:#945946;margin:0}
+.frame-angle output{min-width:4.5ch;text-align:center;font-variant-numeric:tabular-nums}
+.window .louvre .frame-angle button{font-size:12px;border:1px solid #dab68e;background:#fffaf1;color:#613c2b;padding:5px 8px;border-radius:14px;min-height:29px}

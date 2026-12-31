@@ -1,4 +1,4 @@
-import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0419';
+import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0420';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
 export function exhibition(all,order){
@@ -50,7 +50,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     }});
     const scaleButton=button('缩放',()=>pose.open());
     const layoutButton=button('画框',()=>pose.layout());
-    layoutButton.title='画框布局 · 拖动、缩放与双框间距';
+    layoutButton.title='画框布局 · 拖动、缩放、旋转与双框间距';
     scaleButton.title='调整框内图片';
     scaleButton.hidden=layoutButton.hidden=true;strip.append(scaleButton,layoutButton);
     function syncZoom(){scaleButton.hidden=layoutButton.hidden=!targets().length}
@@ -262,7 +262,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         const pair=pairConfig(members);
         const caption=[pair.relation,pair.anniversary].filter(Boolean).join(' · ');
         inscription.textContent=[caption,pair.line,members.map(id=>manager.art(id).text).filter(Boolean).join(' · ')].filter(Boolean).join('\n');
-        hall.querySelector('.museum-tip').textContent=members.length===2&&!pair.joint?'长按调人像 · 点画框调位置和间距':'长按调图片 · 点画框调外框';
+        hall.querySelector('.museum-tip').textContent=members.length===2&&!pair.joint?'长按调人像 · 点画框调角度和间距':'长按调图片 · 点画框调大小和角度';
         number.textContent=String(i+1).padStart(2,'0')+'   /   '+String(ids.length).padStart(2,'0');
         prev.disabled=next.disabled=play.disabled=ids.length<2;schedule();
     }
