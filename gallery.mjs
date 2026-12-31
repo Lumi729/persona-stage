@@ -1,6 +1,6 @@
 import {plateEditor} from './plaque.mjs?v=0428';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0428';
-import {createAlbum,setHallPhoto} from './album.mjs?v=0428';
+import {createAlbum,setHallPhoto} from './album.mjs?v=0429';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0428';
 export function exhibition(all,order){
     const available=new Set(all);

@@ -1,12 +1,13 @@
 {
   "display_name": "千梨镜",
   "loading_order": 100,
+  "generate_interceptor": "qianliMirrorLetter",
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "settings.css",
   "author": "Lumi729",
-  "version": "0.4.28",
+  "version": "0.4.29",
   "homePage": "https://github.com/Lumi729/persona-stage",
   "auto_update": false
 }

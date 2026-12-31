@@ -91,7 +91,9 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         const token=version,pair=correspondents(members);
         title.textContent=members.map(name).join(' × ');
         const openBook=book=>{
-            key=book.id;bound=book.chat;title.textContent=book.name;tabs.hidden=backShelf.hidden=false;index=0;show(0);
+            key=book.id;bound=book.chat;
+            if(settings.mailBook!==(bound?book.id:'')){settings.mailBook=bound?book.id:'';save()}
+            title.textContent=book.name;tabs.hidden=backShelf.hidden=false;index=0;show(0);
         };
         const books=settings.albumShelf?.[pairId]||[];
         const shelfList=el('div',null,'ql-books');
@@ -436,7 +438,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
     function letters(){
         const pair=correspondents(members);
         if(pair){
-            page.append(button('去羁绊收信',()=>write({...pair,chat:bound})),info('按聊天分组显示这两人的羁绊来信。原信删除后，这里也会同步移除。'));
+            page.append(button('去羁绊收信',()=>write({...pair,chat:bound,book:bound?key:null})),info('已绑定本册时，羁绊只显示对应存档的信件。原信删除后会同步移除。'));
             const boxes=mailboxList();
             if(!boxes.length)page.append(info('还没有收到这位角色的来信。'));
             for(const box of boxes){

@@ -1,9 +1,9 @@
 import {importPack} from './theme-pack.mjs?v=0428';
 import {createIllustrator} from './illustration.mjs?v=0428';
 import {createJournal} from './journal.mjs?v=0428';
-import {gallery} from './gallery.mjs?v=0428';
-import { setupUpdates } from './updater.mjs?v=0428';
-import {createMirror} from './mirror.mjs?v=0428';
+import {gallery} from './gallery.mjs?v=0429';
+import { setupUpdates } from './updater.mjs?v=0429';
+import {createMirror} from './mirror.mjs?v=0429';
 import { getContext } from '../../../extensions.js';
 import { saveSettings, user_avatar } from '../../../../script.js';
 import { THEMES, cleanProfile, styleFor, collectPersonas, parseLrc, lyricAt, parsePackage } from './core.mjs?v=0428';
@@ -104,7 +104,7 @@ const canvas=$('canvas'),ctx=canvas.getContext('2d');new ResizeObserver(redraw).
     if(!pulses.some(stamp=>ms-stamp<2000))return;
     }else{
     if(style.effect==='none')return;ctx.globalAlpha=.3;ctx.strokeStyle=style.secondary;ctx.lineWidth=1;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(w/2,h*.82,w*(.2+i*.075),h*(.025+i*.02),0,0,Math.PI*2);ctx.stroke()}if(style.effect==='laser'){for(let i=0;i<8;i++){ctx.strokeStyle=i%2?style.accent:style.secondary;ctx.globalAlpha=.14+energy*.25;ctx.beginPath();ctx.moveTo(w*(i/7),h*.85);ctx.lineTo(w*(.5+Math.sin(t*.3+i)*.7),0);ctx.stroke()}for(let i=0;i<70;i++){ctx.globalAlpha=.4;ctx.fillStyle=i%2?style.accent:style.secondary;ctx.fillRect((i*67%997)/997*w,h*(.91+(i%4)*.015),2,5+energy*4)}}else{for(let i=0;i<45;i++){ctx.globalAlpha=.15+(i%5)*.12;ctx.fillStyle=i%2?style.accent:style.secondary;const x=(i*73%997)/997*w+Math.sin(t*.2+i)*8,y=((i*53%991)/991*h+t*(style.effect==='snow'?12:2))%h;ctx.beginPath();ctx.arc(x,y,style.effect==='snow'?1.6:1,0,Math.PI*2);ctx.fill()}}}for(const stamp of motion?pulses:[]){const a=(ms-stamp)/1000;if(a>2)continue;ctx.globalAlpha=(1-a/2)*.7;ctx.strokeStyle=style.accent;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(w/2,h*.8,a*w*.5,a*h*.15,0,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1}
-const mirror=createMirror({mailChanged:()=>museum.mailChanged(),getContext,current:()=>current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render});
+const mirror=createMirror({setPersona:async(user,options)=>(await import('../../../personas.js')).setUserAvatar(user,options),mailChanged:()=>museum.mailChanged(),getContext,current:()=>current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render});
 function syncFrame(){
     win.classList.toggle('plain',!settings.wholeTheme&&!!settings.plain);
     $('[data-action=reflect]').textContent=settings.plain?'入镜':'原景';
@@ -128,7 +128,7 @@ const museum=gallery({illustrator,journal,stage,win,storeAsset,deleteAsset,pause
         partner=other||'';render();
     }
 });
-function refreshed(){wardrobe.cleanup();online.cleanup();loadPersonas();if(!panel.classList.contains('hidden'))panel.classList.add('hidden')}for(const key of ['PERSONA_CHANGED','PERSONA_UPDATED','PERSONA_RENAMED','PERSONA_CREATED','PERSONA_DELETED','CHAT_CHANGED']){const ev=context.eventTypes?.[key];if(ev)context.eventSource.on(ev,refreshed)}if(context.eventTypes?.SETTINGS_UPDATED)context.eventSource.on(context.eventTypes.SETTINGS_UPDATED,()=>{const p=collectPersonas(getContext().powerUserSettings,active(),getContext().name1);if(JSON.stringify(p)!==JSON.stringify(personas))refreshed()});
+function refreshed(){if(mirror.isRouting())return;wardrobe.cleanup();online.cleanup();loadPersonas();if(!panel.classList.contains('hidden'))panel.classList.add('hidden')}for(const key of ['PERSONA_CHANGED','PERSONA_UPDATED','PERSONA_RENAMED','PERSONA_CREATED','PERSONA_DELETED','CHAT_CHANGED']){const ev=context.eventTypes?.[key];if(ev)context.eventSource.on(ev,refreshed)}if(context.eventTypes?.SETTINGS_UPDATED)context.eventSource.on(context.eventTypes.SETTINGS_UPDATED,()=>{const p=collectPersonas(getContext().powerUserSettings,active(),getContext().name1);if(JSON.stringify(p)!==JSON.stringify(personas))refreshed()});
 const themePicker=el('input'),themeButton=$('.theme-switch');
 themePicker.type='file';themePicker.accept='.json,application/json';themePicker.style.display='none';win.append(themePicker);
 let skinUrls=[],skinVersion=0;

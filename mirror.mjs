@@ -1,3 +1,4 @@
+import {addresses,nativeLetter,withLetterChat} from './letter-route.mjs';
 import {chatName,lorePicker} from './bindings.mjs';
 // The original avatar ID is the storage key even when the display name changes.
 export function paragraphs(text) {
@@ -17,7 +18,7 @@ export function letterPrompt(user,character,profile,history,topic) {
         ...history.filter(m=>!m.is_system).map(m=>String(m.name||'')+'：'+String(m.mes||'')),
     ].join('\n');
 }
-export function createMirror({mailChanged=()=>{},getContext,current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render}) {
+export function createMirror({setPersona,mailChanged=()=>{},getContext,current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render}) {
     const field=(title,input)=>{
         const label=el('label',null,'field');
         label.append(el('span',title),input);body.append(label);return input;
@@ -96,19 +97,30 @@ export function createMirror({mailChanged=()=>{},getContext,current,active,setti
             put(id,{...profile(id),description:draft.value});render();notify('档案已保存，酒馆原文未改动');
         }),el('p','留空时简介跟随酒馆。保存的内容会随布景包导出。','hint'));
     }
-    let writing=false,credential='',credentialFor='';
+    let writing=false,routing=false,credential='',credentialFor='';
     function letters(pair){
         showPanel('羁绊 · 见字如晤');
-        const c=getContext(),id=pair?.user||current()||active();
+        const options=addresses(settings);
+        if(!pair)pair=options.find(b=>b.book===settings.mailBook);
+        const c=getContext(),id=pair?.user||active()||current();
+        const picker=el('select');picker.setAttribute('aria-label','绑定的纪念册与存档');
+        picker.add(new Option('跟随当前聊天',''));
+        for(const b of options){
+            const who=c.characters?.find(x=>x?.avatar===b.avatar)?.name||b.avatar;
+            picker.add(new Option(b.name+' · '+displayName(b.user)+' × '+who+' · '+b.chat,b.book));
+        }
+        picker.value=pair?.book||'';
+        picker.onchange=()=>{settings.mailBook=picker.value;save();letters()};
+        if(options.length)body.append(picker);
         const ch=pair?c.characters.find(x=>x?.avatar===pair.avatar):c.characters?.[c.characterId];
         if(!id||!ch?.avatar||(!pair&&c.groupId!=null)){body.append(el('p','请选择 User 和一张角色卡，或从双人纪念册进入。'));return}
         const match=()=>{const ctx=getContext();return ctx.groupId==null&&ctx.characters?.[ctx.characterId]?.avatar===ch.avatar&&active()===id};
         const chat=pair?.chat||(c.characters?.[c.characterId]?.avatar===ch.avatar?chatName(c):ch.chat)||'';
-        const route={user:id,avatar:ch.avatar,chat},key=JSON.stringify([id,ch.avatar,chat]);
+        const route={user:id,avatar:ch.avatar,chat,book:pair?.book||''},key=JSON.stringify([id,ch.avatar,chat]);
         const user=displayName(id),from=ch.name,ui=el('details'),compose=el('details');
         ui.append(el('summary','收信 · 字数与 API'));compose.append(el('summary','写给'+from));
         const list=el('div'),bar=el('div',null,'row');
-        const toggle=button('只看信',()=>{ui.hidden=compose.hidden=!ui.hidden;toggle.textContent=ui.hidden?'显示工具':'只看信'});
+        const toggle=button('只看信',()=>{picker.hidden=ui.hidden=compose.hidden=!ui.hidden;toggle.textContent=ui.hidden?'显示工具':'只看信'});
         bar.append(toggle);body.append(bar,ui,compose,list);
         function field(parent,name,node){parent.append(el('label',name),node);return node}
         ui.append(el('p',from+' → '+user+' · '+(chat||'角色当前聊天')));
@@ -126,15 +138,32 @@ export function createMirror({mailChanged=()=>{},getContext,current,active,setti
         role.value=ch.description||ch.data?.description||'';
         original.after(lorePicker(c,el,button,original,c.powerUserSettings?.persona_descriptions?.[id]?.lorebook));
         role.after(lorePicker(c,el,button,role,ch.data?.extensions?.world,ch));
-        const recent=field(config,'最近非系统消息 · 仅匹配当前聊天时可用',el('select'));
+        const recent=field(config,'附上本档最近的消息',el('select'));
         for(const n of [0,5,10,20])recent.add(new Option(n?n+' 条':'不附聊天',String(n)));
-        const prompt=field(ui,'发送预览 · 可编辑',el('textarea'));prompt.rows=5;
+        const prompt=field(ui,'写信要求 · 可直接用默认内容',el('textarea'));prompt.rows=5;
+        ui.append(el('small','这是给模型的写信要求，不用复制到酒馆。酒馆模式会另行加载存档上下文，信件只存进插件。'));
+        let savedRows=null,loading=false;
+        const rows=()=>match()&&chatName(getContext())===chat?getContext().chat||[]:savedRows||[];
+        const history=()=>+recent.value?rows().filter(m=>!m.is_system&&!m.is_hidden&&!m.extra?.is_hidden&&!m.extra?.meow).slice(-Number(recent.value)):[];
+        recent.onchange=async()=>{
+            if(+recent.value&&!(match()&&chatName(getContext())===chat)&&!savedRows){
+                loading=true;recent.disabled=true;
+                try{
+                    const r=await fetch('/api/chats/get',{method:'POST',headers:c.getRequestHeaders(),body:JSON.stringify({avatar_url:ch.avatar,ch_name:ch.name,file_name:chat})});
+                    if(!r.ok)throw Error();
+                    const data=await r.json();if(!Array.isArray(data))throw Error();
+                    savedRows=data.filter(m=>typeof m.mes==='string');
+                }catch{recent.value='0';notify('无法读取该存档，没有附上聊天。')}
+                finally{loading=false;recent.disabled=false}
+            }
+            preview();
+        };
         function preview(){
             config.hidden=mode.value!=='custom';
             const n=Math.max(50,Math.min(5000,Number(length.value)||600));
             const request='请你以'+from+'的口吻给我（'+user+'）写一封约'+n+'字的信，主题是「'+topic.value+'」。首行写一个有意境的短标题，用《》包住，接下来只写称呼、信件正文和署名。';
-            const history=+recent.value&&match()&&chatName(getContext())===chat?(getContext().chat||[]).filter(m=>!m.is_system).slice(-Number(recent.value)):[];
-            prompt.value=config.hidden?request:letterPrompt(user,{name:from,description:role.value},original.value,history,topic.value)+'\n'+request;
+
+            prompt.value=config.hidden?request:letterPrompt(user,{name:from,description:role.value},original.value,history(),topic.value)+'\n'+request;
         }
         for(const n of [mode,topic,length,original,role,recent])n.oninput=preview;
         mode.onchange=preview;preview();
@@ -146,11 +175,12 @@ export function createMirror({mailChanged=()=>{},getContext,current,active,setti
         }
         async function send(out){
             const text=(out?own:prompt).value.trim(),custom=mode.value==='custom';
-            if(writing||!text)return;
+            if(loading)return notify('正在读取聊天存档。');if(writing||!text)return;
             const valid=()=>match()&&chatName(getContext())===chat;
-            if(!custom&&!valid())return notify('酒馆上下文与本信箱不符。可选自定义 API，或打开对应聊天后再收信。');
-            if(!confirm(custom?'将'+(out?'信件与自定义人设':'预览正文')+'发送到 '+endpoint.value+'，可能计费。继续？':'使用酒馆当前预设、世界书和上下文为 '+user+' × '+from+' 静默生成，可能计费。信件只存入羁绊，继续？'))return;
-            writing=true;ui.inert=compose.inert=true;
+            if(!custom&&!valid()&&!route.book)return notify('请选择绑定存档的纪念册，或跟随当前聊天。');
+            let warning='';
+            if(!confirm(custom?'将'+(out?'信件与自定义人设':'预览正文')+'发送到 '+endpoint.value+'，可能计费。继续？':(valid()?'使用当前聊天':'临时切换至本册聊天，完成后自动返回')+' · '+user+' × '+from+' · '+chat+'。调用酒馆 API 可能计费。信件不写入聊天，继续？'))return;
+            writing=true;picker.disabled=ui.inert=compose.inert=true;
             const box=key;
             try{
                 settings.mailMode=mode.value;settings.mailLength=length.value;save();
@@ -160,20 +190,24 @@ export function createMirror({mailChanged=()=>{},getContext,current,active,setti
                     if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!model.value.trim())throw Error('请填写 HTTPS 地址和模型名称');
                     url.pathname=url.pathname.replace(/\/+$/,'').replace(/\/chat\/completions$/,'')+'/chat/completions';
                     credential=secret.value;credentialFor=settings.mailBase=endpoint.value;settings.mailModel=model.value;save();
-                    const content=out?letterPrompt(user,{name:from,description:role.value},original.value,[],'回复我写给你的信')+'\n'+text:text;
+                    const content=out?letterPrompt(user,{name:from,description:role.value},original.value,history(),'回复我写给你的信')+'\n'+text:text;
                     const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json',...(credential?{Authorization:'Bearer '+credential}:{})},body:JSON.stringify({model:model.value,messages:[{role:'user',content}]}),signal:AbortSignal.timeout(180000)});
                     if(!r.ok)throw Error('自定义 API 返回 HTTP '+r.status);
                     reply=(await r.json()).choices?.[0]?.message?.content;
                 }else{
-                    reply=await quietLetter(getContext(),out?'请以角色口吻回复下面这封信，首行用《》起信名，只写回信。\n'+text:text,valid);
+                    const request=out?'请以角色口吻回复下面这封信，首行用《》起信名，只写回信。\n'+text:text;
+                    routing=true;
+                    reply=await withLetterChat({route,getContext,active,setPersona,notify:msg=>warning=msg},
+                        (ctx,check)=>ctx.eventTypes?.GENERATION_STARTED||ctx.event_types?.GENERATION_STARTED
+                            ?nativeLetter(ctx,request,check):quietLetter(ctx,request,check));
                 }
                 if(typeof reply!=='string'||!reply.trim())throw Error('未取得完整回信，请检查聊天记录或 API。');
                 if(out)keep(text,true,ownTitle.value,box);
                 keep(reply,false,'',box);
                 if(list.isConnected)letters({...route,chat:JSON.parse(box)[2]});
-                notify('来信已收进羁绊');
-            }catch(e){notify(e.message||'写信失败')}
-            finally{writing=false;ui.inert=compose.inert=false}
+                notify(warning||'来信已收进羁绊');
+            }catch(e){notify(warning||e.message||'写信失败')}
+            finally{routing=writing=false;picker.disabled=ui.inert=compose.inert=false}
         }
         ui.append(el('small','只收进羁绊，不写入酒馆聊天。'),button('请角色写信',()=>send(false)));
         compose.append(el('small','沿用收信中的发送方式'),button('寄出并等回信',()=>send(true)),button('仅存入信箱',()=>{if(own.value.trim()){keep(own.value,true,ownTitle.value);letters(route)}}));
@@ -185,7 +219,7 @@ export function createMirror({mailChanged=()=>{},getContext,current,active,setti
             list.append(paper);
         }
     }
-    return {archive,letters,isWriting:()=>writing};
+    return {archive,letters,isWriting:()=>writing,isRouting:()=>routing};
 }
 export function mailTitle(text){
     return String(text).trim().match(/^《([^》\n]{1,40})》/)?.[1]||String(text).trim().split(/\n/).find(x=>x.length>6)?.slice(0,14)||'见字如晤';
