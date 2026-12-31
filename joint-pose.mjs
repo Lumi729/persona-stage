@@ -10,8 +10,16 @@ export function portraitState(room,members,id,cfg){
         set pose(value){room.framing??={};room.framing[key]=value}
     };
 }
+// A vertical photo in a horizontal frame must be scaled before it is clipped.
+export function photoPose(p){
+    const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+    const scale=limit(Number(p.scale)||1,.5,8);
+    const edge=Math.max(30,Math.abs(scale-1)*50);
+    return {scale,offsetX:limit(Number(p.offsetX)||0,-edge,edge),offsetY:limit(Number(p.offsetY)||0,-edge,edge)};
+}
 export function jointPose(pair){
     const saved=pair.pose?.photo===pair.photo?pair.pose:{};
+    if(pair.joint&&pair.photo)return photoPose(saved.centered?saved:{scale:1});
     const {scale,offsetX,offsetY}=gesturePose(saved,[],[],1,1);
     return {scale,offsetX,offsetY};
 }
@@ -111,10 +119,12 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         });
         slider.setAttribute('aria-label',(card.photo.alt||'画面')+(layout?'画框':'图片')+'缩放');
     }
+    const joint=()=>!layout&&!!selected?.pair?.joint;
     let selected=null,start=null,baseline=null,timer,dirty=false,pinchOnly=false;
     slider.type='range';slider.min=50;slider.max=200;slider.setAttribute('aria-label','合照缩放');
     tray.hidden=true;
     function sync(p){
+        fit.hidden=fill.hidden=!joint();slider.max=joint()?800:200;
         slider.value=Math.round(p.scale*100);percent.textContent=slider.value+'%';
     }
     function open(card){
@@ -123,7 +133,9 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     }
     function update(p){
         if(!selected||!targets().includes(selected)||(!layout&&selected.pair.photo!==selected.asset))return;
+        if(joint())p=photoPose(p);
         const pose={photo:state(selected).photo,scale:p.scale,offsetX:p.offsetX,offsetY:p.offsetY};
+        if(joint())pose.centered=true;
         state(selected).pose=pose;dirty=true;
         if(layout)renderLayout();else renderPose(selected,pose);
         sync(pose);
@@ -131,7 +143,7 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
     function commit(){if(dirty){dirty=false;save()}}
     function zoom(value,reset=false){
         if(!selected||points.size)return;
-        const p=jointPose(state(selected));p.scale=Math.min(200,Math.max(50,value))/100;
+        const p=jointPose(state(selected));p.scale=Math.min(joint()?800:200,Math.max(50,value))/100;
         if(reset)p.offsetX=p.offsetY=0;
         update(p);commit();
     }
@@ -155,9 +167,16 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         button('复位',()=>zoom(100,true)),button('完成',()=>{close();schedule()}));
     const pan=el("div",null,"pan-strip");
     for(const [label,x,y] of [["←",-2,0],["↑",0,-2],["↓",0,2],["→",2,0]]){
-        const step=button(label,()=>{if(!selected||points.size)return;const p=jointPose(state(selected));update({...p,offsetX:Math.max(-60,Math.min(60,p.offsetX+x)),offsetY:Math.max(-40,Math.min(40,p.offsetY+y))});commit()});
+        const step=button(label,()=>{if(!selected||points.size)return;const p=jointPose(state(selected));update(joint()?{...p,offsetX:p.offsetX+x,offsetY:p.offsetY+y}:{...p,offsetX:Math.max(-60,Math.min(60,p.offsetX+x)),offsetY:Math.max(-40,Math.min(40,p.offsetY+y))});commit()});
         step.className="pan-step";pan.append(step);
     }
+    const fit=button('看全',()=>zoom(100,true)),fill=button('铺满',()=>{
+        if(!joint())return;
+        const img=selected.photo,mat=img.parentElement;
+        const ratio=img.naturalWidth*mat.clientHeight/(img.naturalHeight*mat.clientWidth);
+        if(ratio>0&&Number.isFinite(ratio))zoom(Math.ceil(100*Math.max(ratio,1/ratio)),true);
+    });
+    if(pan.appendChild){pan.appendChild(fit);pan.appendChild(fill)}
     if(tray.appendChild)tray.appendChild(pan);
     hall.append(tray,sides,gapBar,angleBar);
     const point=e=>({x:e.clientX,y:e.clientY});
@@ -190,7 +209,15 @@ export function jointEditor({hall,wall,el,button,save,schedule,center,targets=()
         points.set(e.pointerId,p);
         // Inner image movement is expressed in the rotated frame's local axes.
         const angle=layout?0:selected.layout?.angle||0;
-        const pose=gesturePose(baseline.pose,localPoints(baseline.points,angle),localPoints([...points.values()],angle),baseline.width,baseline.height);
+        const a=localPoints(baseline.points,angle),b=localPoints([...points.values()],angle);
+        let pose;
+        if(joint()){
+            const delta=k=>b.reduce((sum,v,i)=>sum+v[k]-a[i][k],0)/b.length;
+            const dist=v=>Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);
+            pose={scale:baseline.pose.scale*(a.length===2&&dist(a)>1?dist(b)/dist(a):1),
+                offsetX:baseline.pose.offsetX+100*delta('x')/Math.max(1,baseline.width),
+                offsetY:baseline.pose.offsetY+100*delta('y')/Math.max(1,baseline.height)};
+        }else pose=gesturePose(baseline.pose,a,b,baseline.width,baseline.height);
         if(pinchOnly&&points.size>1){pose.offsetX=baseline.pose.offsetX;pose.offsetY=baseline.pose.offsetY}
         update(pose);e.preventDefault();
     }

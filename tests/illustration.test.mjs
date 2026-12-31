@@ -65,8 +65,17 @@ test('mock route saves to originating memory only, stale output discarded',{skip
     return p.draw(p.cast.userText,p.cast.charText,()=>{});
  }
  await draw();assert.deepEqual(target.illustrations,['asset']);assert.equal(other.illustrations,undefined);
+ const first=target.artHistory[0];
+ assert.equal(first.payload.seed,42);
+ assert.equal(first.memory,'在桥上相遇');
+ const task=illustrator.preview(pair,key,target);
+ await task.draw('','',()=>{},{reuse:{...first.scene,prompt:'two people, edited'},source:first});
+ assert.equal(target.artHistory.length,2);
+ assert.match(target.artHistory[1].payload.prompt,/edited/);
+ assert.doesNotMatch(first.payload.prompt,/edited/);
+ assert.notEqual(target.artHistory[1].payload.seed,42);
  change=()=>{target.text='edited'};await assert.rejects(draw(),/修改/);
  target.text=moment.text;change=()=>settings.pairAlbums[key].shift();await assert.rejects(draw(),/删除/);
- assert.equal(calls,3);assert.equal(other.illustrations,undefined);
+ assert.equal(calls,4);assert.equal(other.illustrations,undefined);
  assert.equal(JSON.stringify(ext),before);assert.equal(illustrator.busy(),false);
 });

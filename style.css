@@ -393,3 +393,30 @@
 .ql-book-slot{display:grid;grid-template-rows:1fr auto;gap:6px;min-width:0}
 .window .keepsake .ql-book-slot>button{width:100%;min-width:0;margin:0}
 .window .keepsake .ql-book-slot .ql-book-remove{min-height:38px;font-size:13px;border-radius:14px;color:#8b394c;background:#fff3f5ed;border:1px solid #b9748566}
+
+.window .louvre .salon .masterpiece.joint .art-mount>span>img{
+    object-fit:contain!important;object-position:center;transform-origin:center;display:block;
+}
+.window .louvre .joint-tray .pan-strip{flex-wrap:wrap}
+.window .keepsake .moment-art .book-print button.ql-art-thumb{
+    display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:zoom-in
+}
+.window .keepsake .moment-art .book-print button{font-size:13px;min-height:38px}
+.ql-art-view,.ql-art-editor{
+    margin:auto;padding:14px;width:min(94vw,600px);max-width:96vw;max-height:90dvh;
+    border:1px solid #ccb8bc;border-radius:20px;background:#fff9f6;color:#463349;
+    overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;overflow-wrap:anywhere
+}
+.ql-art-view::backdrop,.ql-art-editor::backdrop{background:#21182ab5}
+.ql-art-nav{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-14px;background:#fff9f6;z-index:2}
+.ql-art-photo{overflow:auto;max-height:61dvh;touch-action:pan-y}
+.ql-art-photo img{display:block;width:100%;height:auto;max-height:60dvh;object-fit:contain;cursor:zoom-in}
+.ql-art-photo.zoom{touch-action:pan-x pan-y}
+.ql-art-photo.zoom img{width:210%;max-width:none;max-height:none;cursor:zoom-out}
+.ql-art-view summary,.ql-art-view a{display:inline-block;padding:10px 5px;color:#684576;text-decoration:underline;cursor:pointer}
+.ql-art-view pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;user-select:text}
+.ql-art-editor fieldset{min-width:0;border:0;padding:0}
+.ql-art-editor label{display:block;margin:9px 0}
+.ql-art-editor :is(input,textarea){display:block;min-width:0;width:100%;font-size:16px}
+.ql-art-editor .meow-editor-position{display:flex;gap:8px}
+.ql-art-editor .meow-editor-actions{position:sticky;bottom:-14px;background:#fff9f6;padding:6px 0}

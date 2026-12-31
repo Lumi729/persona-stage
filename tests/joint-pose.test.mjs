@@ -69,3 +69,15 @@ test('two frames have separate zoom and reset, a pinch across frames stays on th
  assert.equal(jointPose(cards[1].pair).scale,1);assert.equal(jointPose(cards[0].pair).scale,.95);
  editor.close();assert.equal(sides.hidden,true);
 });
+test('joint portrait uses centered coordinates, pans both ways and keeps frame independent',()=>{
+ const {editor,card,wall,event,tray}=fixture();
+ card.pair.joint=true;
+ card.pair.pose={photo:'a',scale:.83,offsetY:40};
+ assert.deepEqual(jointPose(card.pair),{scale:1,offsetX:0,offsetY:0});
+ editor.open();const zoom=tray.children[1];zoom.value=300;zoom.oninput();
+ editor.down(event(20,20),card);wall.onpointermove(event(20,110));editor.up(event(20,110));
+ assert.equal(jointPose(card.pair).offsetY,90);
+ editor.down(event(20,110),card);wall.onpointermove(event(20,-70));editor.up(event(20,-70));
+ assert.equal(jointPose(card.pair).offsetY,-90);
+ tray.children[4].click();assert.deepEqual(jointPose(card.pair),{scale:1,offsetX:0,offsetY:0});
+});

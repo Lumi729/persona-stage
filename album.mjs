@@ -1,3 +1,4 @@
+import {mountPictures,currentPreview} from './art-view.mjs?v=0431';
 import {lorePicker} from './bindings.mjs';
 import {daysTogether,localDay,promptFor,moodOf} from './journal.mjs?v=0428';
 import {isChar,pairKey} from './rooms.mjs?v=0411';
@@ -226,21 +227,37 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
     function memoryArt(item,card){
         const host=el('div',null,'moment-art'),images=el('div'),tools=el('div');
         host.append(images,tools);card.append(host);
-        function display(){
-            images.replaceChildren();
-            for(const asset of item.illustrations||[]){
-                const mat=el('div',null,'book-print');
-                const removeImage=button('移除这幅插画',()=>{
-                    if(!confirm('删除这幅插画？回忆文字会保留。'))return;
-                    item.illustrations=item.illustrations.filter(x=>x!==asset);save();
-                    deleteAsset(asset).catch(()=>notify('图片清理失败。'));mat.remove();
-                });
-                picture(asset,mat);if(cover)mat.append(coverButton(item,asset,removeImage));mat.append(removeImage);images.append(mat);
+        const pair=correspondents(members),origin=key,stamp=version;
+        const valid=()=>stamp===version&&key===origin&&data().includes(item);
+        const display=mountPictures({getContext,collect:()=>collect.click(),item,images,el,button,info,picture,readAsset,notify,save,valid,
+            coverButton:cover?coverButton:null,stop:()=>illustrator.stop(),
+            remove(id){
+                if(!valid()||illustrator.busy()||!confirm('删除这幅插画和对应的 tags 记录？其他版本与文字会保留。'))return false;
+                item.illustrations=item.illustrations.filter(x=>x!==id);
+                item.artHistory=(item.artHistory||[]).filter(x=>x.asset!==id);
+                save();deleteAsset(id).catch(()=>notify('图片清理失败。'));return true;
+            },
+            redraw(row,progress){
+                const task=illustrator.preview(pair,origin,item);
+                return task.draw('','',progress,{reuse:structuredClone(row.scene),tag:row.tagId,source:row,excerpt:row.excerpt});
             }
-        }
-        display();
-        const pair=correspondents(members);
+        });
         if(!illustrator||!pair)return;
+        const collect=button('收回星绘预览',async()=>{
+            collect.disabled=true;
+            let asset;
+            try{
+                const {blob,payload,scene}=await currentPreview(getContext().extensionSettings);
+                if(!valid()||!confirm('将猫猫星绘当前预览图另存到「'+item.title+'」？原图保留。'))return;
+                asset=await storeAsset(blob);
+                if(!valid())return;
+                (item.illustrations??=[]).push(asset);
+                (item.artHistory??=[]).push({asset,date:new Date().toISOString(),tag:'星绘预览',draw:payload.model||'猫猫工具',payload,scene});
+                save();asset=null;display();notify('已收进这段回忆。');
+            }catch(e){notify(e.message)}
+            finally{collect.disabled=false;if(asset)deleteAsset(asset).catch(()=>{})}
+        });
+        host.append(collect);
         const launch=button(item.artHistory?.length?'插画记录与重绘':'✧ 双人纪念插画',()=>{
             try{
                 const task=illustrator.preview(pair,key,item);
@@ -254,7 +271,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
                     node.add(new Option('沿用猫猫当前设置',''));
                     for(const choice of choices)node.add(new Option(choice.name,choice.id));
                 }
-                const old=item.artHistory||[];
+                const old=(item.artHistory||[]).filter(r=>r.scene&&item.illustrations?.includes(r.asset));
                 history.add(new Option('根据回忆生成新 Tags',''));
                 old.forEach((r,i)=>history.add(new Option('第 '+(i+1)+' 版 · '+r.tag+' / '+r.draw,String(i))));
                 const rerun=el('div');rerun.hidden=true;
@@ -290,7 +307,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
                     send.disabled=cancel.disabled=user.disabled=char.disabled=true;stop.disabled=false;stop.hidden=false;
                     try{
                         const success=await task.draw(user.value,char.value,msg=>status.textContent=msg,{tag:tag.value,draw:draw.value,excerpt:excerpt.value,reuse:reuse?structuredClone(reuse):null});
-                        if(success&&host.isConnected){launch.textContent="插画记录与重绘";display();tools.replaceChildren(launch)}
+                        if(success&&valid()&&host.isConnected){launch.textContent="插画记录与重绘";display();tools.replaceChildren(launch)}
                     }catch(e){
                         const msg=e.name==='AbortError'?'生成已停止，已发送的请求仍可能计费。':e.message||'插画生成失败';
                         status.textContent=msg;if(!host.isConnected)notify(msg);
