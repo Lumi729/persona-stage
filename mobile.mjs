@@ -16,15 +16,58 @@ export function setupMobile({root,launch,settings,save,show,el,button,notify,get
     launch.onclick=()=>{if(ignoreClick){ignoreClick=false;return}show()};
     const apply=(figure,p)=>{figure.style.setProperty('--scale',p.scale);figure.style.setProperty('--x',p.offsetX+'%');figure.style.setProperty('--y',p.offsetY+'%');figure.style.setProperty('--mirror',p.mirror?-1:1)};
     function rebase(){if(!target||!points.size)return;baseline={pose:getPose(target),points:[...points.values()],width:target.clientWidth,height:target.clientHeight}}
-    function end(){if(target&&baseline)putPose(target,getPose(target),true);points.clear();target=null;baseline=null}
+    const stage=root.querySelector('.stage'),main=root.querySelector('.actor.main');
+    const tray=el('div',null,'pose-tray'),slider=el('input'),value=el('output');
+    const toggle=button('缩放',()=>{if(tray.hidden)openTray(main);else closeTray()});
+    root.querySelector('.stage-top').insertBefore(toggle,root.querySelector('[data-action=reflect]'));
+    let selected=null,timer,unlocked=false;
+    slider.type='range';slider.min=50;slider.max=200;slider.setAttribute('aria-label','图片缩放');
+    function sync(p){slider.value=Math.round(p.scale*100);value.textContent=slider.value+'%'}
+    function closeTray(){tray.hidden=true;selected=null;toggle.setAttribute('aria-expanded','false')}
+    function openTray(f){selected=f;sync(getPose(f));tray.hidden=false;toggle.setAttribute('aria-expanded','true')}
+    function adjust(percent,reset=false){
+        if(!selected||target)return;
+        const pose={...getPose(selected),scale:Math.max(50,Math.min(200,percent))/100};
+        if(reset)Object.assign(pose,{offsetX:0,offsetY:0});
+        apply(selected,pose);putPose(selected,pose,true);sync(pose);
+    }
+    slider.oninput=()=>adjust(Number(slider.value));
+    tray.append(button('−',()=>adjust(+slider.value-5)),slider,button('＋',()=>adjust(+slider.value+5)),value,button('复位',()=>adjust(100,true)),button('完成',closeTray));
+    stage.append(tray);closeTray();
+    function end(){
+        clearTimeout(timer);
+        if(target&&baseline)putPose(target,getPose(target),true);
+        points.clear();target=null;baseline=null;unlocked=false;
+    }
     for(const figure of root.querySelectorAll('.actor')){
-        figure.onpointerdown=e=>{if(e.button!==0||target&&target!==figure||points.size>=2)return;target=figure;putPose(figure,getPose(figure),false);points.set(e.pointerId,{x:e.clientX,y:e.clientY});figure.setPointerCapture(e.pointerId);rebase();e.preventDefault()};
-        figure.onpointermove=e=>{if(target!==figure||!points.has(e.pointerId)||!baseline)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=gesturePose(baseline.pose,baseline.points,[...points.values()],baseline.width,baseline.height);putPose(figure,p,false);apply(figure,p);e.preventDefault()};
-        figure.onpointerup=figure.onpointercancel=e=>{if(!points.has(e.pointerId))return;points.delete(e.pointerId);if(points.size)rebase();else end()};
-        figure.addEventListener('lostpointercapture',e=>{if(points.has(e.pointerId))end()});
+        figure.oncontextmenu=e=>e.preventDefault();
+        figure.onpointerdown=e=>{
+            if(e.button!==0||target&&target!==figure||points.size>=2)return;
+            target=figure;points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+            figure.setPointerCapture(e.pointerId);e.preventDefault();clearTimeout(timer);
+            if(points.size===2){rebase();return}
+            timer=setTimeout(()=>{unlocked=true;rebase();openTray(figure)},450);
+        };
+        figure.onpointermove=e=>{
+            if(target!==figure||!points.has(e.pointerId))return;
+            const start=points.get(e.pointerId);
+            if(!baseline){
+                if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)end();
+                return;
+            }
+            points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+            const p=gesturePose(baseline.pose,baseline.points,[...points.values()],baseline.width,baseline.height);
+            if(!unlocked){p.offsetX=baseline.pose.offsetX;p.offsetY=baseline.pose.offsetY}
+            putPose(figure,p,false);apply(figure,p);if(selected===figure)sync(p);e.preventDefault();
+        };
+        figure.onpointerup=e=>{
+            if(!points.delete(e.pointerId))return;
+            if(points.size&&unlocked)rebase();else end();
+        };
+        figure.onpointercancel=figure.onlostpointercapture=e=>{if(points.has(e.pointerId))end()};
     }
     function controls(parent){
-        parent.append(el('h4','手机操作'),el('p','直接拖动立绘调整位置，双指缩放；悬浮镜按钮拖动后会自动贴边。','hint'));
+        parent.append(el('h4','手机操作'),el('p','长按立绘后拖动，双指缩放，也可点首页「缩放」微调；悬浮镜按钮拖动后会自动贴边。','hint'));
         const row=el('label',null,'field'),input=el('input');input.type='checkbox';input.checked=settings.launcherHidden===true;input.onchange=()=>{settings.launcherHidden=input.checked;save();clampLaunch();notify(input.checked?'悬浮入口已隐藏，可从扩展设置重新打开。':'悬浮入口已显示。')};row.append(input,el('span','隐藏悬浮入口'));parent.append(row,button('重置悬浮入口位置',()=>{delete settings.launcherPosition;launch.style.left='';launch.style.top='';launch.style.right='';launch.style.bottom='';save();clampLaunch();notify('悬浮入口位置已重置。')}));
     }
     addEventListener('resize',clampLaunch);clampLaunch();
@@ -33,5 +76,5 @@ export function setupMobile({root,launch,settings,save,show,el,button,notify,get
         launch.style.removeProperty('right');launch.style.removeProperty('bottom');
         ignoreClick=false;drag=null;clampLaunch();
     }
-    return {controls,apply,cancelGesture:end,resetLauncher};
+    return {controls,apply,cancelGesture:()=>{end();closeTray()},resetLauncher};
 }

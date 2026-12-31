@@ -13,7 +13,7 @@ try {
  await page.route('http://localhost/**',async route=>{
   const url=new URL(route.request().url()),prefix='/scripts/extensions/third-party/persona-stage/';
   if(url.pathname.startsWith(prefix)){const f=path.join(repo,url.pathname.slice(prefix.length));return route.fulfill({body:fs.readFileSync(f),contentType:f.endsWith('.css')?'text/css':'text/javascript'})}
-  if(url.pathname==='/script.js')return route.fulfill({contentType:'text/javascript',body:"export let user_avatar='a.png';window.switchPersona=id=>{user_avatar=id;window.context.eventSource.handlers.PERSONA_CHANGED()};"});
+  if(url.pathname==='/script.js')return route.fulfill({contentType:'text/javascript',body:"export function saveSettings(){};export let user_avatar='a.png';window.switchPersona=id=>{user_avatar=id;window.context.eventSource.handlers.PERSONA_CHANGED()};"});
   if(url.pathname==='/scripts/extensions.js')return route.fulfill({contentType:'text/javascript',body:`window.context={extensionSettings:JSON.parse(localStorage.getItem('settings')||'{}'),saveSettingsDebounced(){localStorage.setItem('settings',JSON.stringify(this.extensionSettings))},name1:'Alice',powerUserSettings:{personas:{'a.png':'Alice','b.png':'Bob'},persona_descriptions:{}},getThumbnailUrl(){return '/avatar.svg'},eventTypes:{PERSONA_CHANGED:'PERSONA_CHANGED'},eventSource:{handlers:{},on(k,fn){this.handlers[k]=fn}}};export const getContext=()=>window.context;`});
   if(url.pathname==='/avatar.svg')return route.fulfill({contentType:'image/svg+xml',body:avatar});
   return route.fulfill({contentType:'text/html',body:`<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${prefix}settings.css"><style>body{background:#252033;color:white;font:16px sans-serif;margin:16px}#extensions_settings2{display:flex;flex-direction:column;align-items:flex-start}.menu_button{width:40px;background:#42354f;color:white}</style></head><body><div id="extensions_settings2"></div><script>window.audios=[];const NativeAudio=window.Audio;window.Audio=function(...args){const a=new NativeAudio(...args);window.audios.push(a);return a};window.frames=0;const clear=CanvasRenderingContext2D.prototype.clearRect;CanvasRenderingContext2D.prototype.clearRect=function(...a){window.frames++;return clear.apply(this,a)};</script><script type="module" src="${prefix}index.js"></script></body></html>`});
@@ -31,6 +31,13 @@ try {
  await page.locator('[data-action=closePanel]').click();await page.waitForFunction(()=>document.querySelector('#persona-stage-host').shadowRoot.querySelector('.main img').src.startsWith('blob:'));
  // One-finger movement saves into the active outfit, not the base profile.
  const actor=page.locator('.actor.main'),r=await actor.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+20,r.y+r.height/2+20);await page.mouse.up();
+ assert.equal((await state()).wardrobes['a.png'].outfits[0].offsetX,0);
+ await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();
+ await page.locator('.pose-tray').waitFor({state:'visible',timeout:2000});
+ await page.mouse.move(r.x+r.width/2+20,r.y+r.height/2+20);await page.mouse.up();
+ await page.locator('.pose-tray').getByText('＋',{exact:true}).click();
+ assert.equal((await state()).wardrobes['a.png'].outfits[0].scale,1.05);
+ await page.locator('.pose-tray').getByText('完成').click();
  s=await state();assert.ok(s.wardrobes['a.png'].outfits[0].offsetX>0);
  // Two actual touch points exercise pinch handlers.
  const cdp=await context.newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:100,y:240,id:1},{x:160,y:240,id:2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:85,y:240,id:1},{x:175,y:240,id:2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -72,3 +79,4 @@ try {
  assert.deepEqual(errors,[]);console.log('PASS: online search/preview/persistence/local fallback/failure handling, wardrobe CRUD/save/reload/isolation/import/export, drag/pinch, uninterrupted audio, launcher controls, static rendering, responsive bounds');
 } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
