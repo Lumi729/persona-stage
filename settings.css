@@ -1,38 +1,15 @@
-/* The settings entry lives outside the stage's Shadow DOM.
-   Keep these rules scoped so other extensions retain their theme styles. */
-#persona-stage-settings {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    flex: 0 0 100%;
-    grid-column: 1 / -1;
+#persona-stage-settings{width:100%;min-width:0;box-sizing:border-box}
+#persona-stage-settings .qianli-actions{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}
+#persona-stage-settings .qianli-actions .menu_button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1 1 9em;width:auto!important;min-width:8em;min-height:2.6em;height:auto;white-space:nowrap;writing-mode:horizontal-tb;margin:0}
+#qianli-wand{cursor:pointer}
+body>#qianli-floating{
+ position:fixed;inset:32vh auto auto 10px;z-index:2147483645;
+ display:grid;place-items:center;box-sizing:border-box;
+ padding:0;margin:0;width:45px;height:45px;min-width:0;min-height:0;
+ border-radius:50%;border:1px solid #fff;color:#864e61;
+ background:linear-gradient(140deg,#fffef9,#f6ced9 68%,#dcabb4);
+ box-shadow:0 0 0 2px #b4838d85,0 4px 14px #64354545;
+ cursor:grab;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent
 }
-
-#persona-stage-settings #persona-stage-open {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5em;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    height: auto;
-    min-height: 2.75em;
-    margin: 0.5em 0;
-    padding: 0.6em 0.75em;
-    writing-mode: horizontal-tb;
-    white-space: nowrap;
-}
-
-#persona-stage-open .persona-stage-entry-icon {
-    flex: 0 0 auto;
-}
-
-#persona-stage-open .persona-stage-entry-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+#qianli-floating svg{pointer-events:none}
+body>#qianli-floating[hidden],body>#qianli-floating.launcher-disabled{display:none!important}

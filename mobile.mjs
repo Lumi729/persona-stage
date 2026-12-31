@@ -1,7 +1,7 @@
 import { gesturePose } from './core.mjs';
 
-export function setupMobile({root,settings,save,show,el,button,notify,getPose,putPose}) {
-    const launch=root.querySelector('.launch'),points=new Map();
+export function setupMobile({root,launch,settings,save,show,el,button,notify,getPose,putPose}) {
+    const points=new Map();
     let drag=null,ignoreClick=false,baseline=null,target=null;
     function clampLaunch(){
         launch.classList.toggle('launcher-disabled',settings.launcherHidden===true);
