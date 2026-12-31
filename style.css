@@ -377,7 +377,7 @@
 .theme-tile img{grid-row:span 2;width:72px;height:105px;object-fit:cover;border-radius:12px}
 .theme-tile strong{grid-column:2/4;overflow-wrap:anywhere}
 .ql-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.window .keepsake .ql-books button{display:grid;align-content:center;gap:10px;white-space:normal;overflow-wrap:anywhere;color:#fff8ed;border:4px double #ead9cb;border-radius:5px 14px 14px 5px;min-height:150px;box-shadow:inset 8px 0 #252a4644,0 4px 8px #3333;background:linear-gradient(#243456a1,#432d52ba),var(--ql-back,linear-gradient(#657389,#ca999c)) center/cover}
+.window .keepsake .ql-books .ql-book-slot>button:first-child{display:grid;align-content:center;gap:10px;white-space:normal;overflow-wrap:anywhere;color:#fff8ed;border:4px double #ead9cb;border-radius:5px 14px 14px 5px;min-height:150px;box-shadow:inset 8px 0 #252a4644,0 4px 8px #3333;background:linear-gradient(#243456a1,#432d52ba),var(--ql-back,linear-gradient(#657389,#ca999c)) center/cover}
 .ql-lore{max-height:26dvh;overflow:auto}
 .ql-lore label{display:flex;align-items:start;gap:5px;padding:6px;border-bottom:1px solid #a8b6c855}
 .ql-lore span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
@@ -389,3 +389,7 @@
 .window .joint-tray .pan-step{padding:4px;min-width:28px}
 .window .joint-tray:not([hidden]){flex-wrap:wrap}
 .window .joint-tray .pan-strip{flex-basis:100%;display:flex;gap:6px;justify-content:center}
+
+.ql-book-slot{display:grid;grid-template-rows:1fr auto;gap:6px;min-width:0}
+.window .keepsake .ql-book-slot>button{width:100%;min-width:0;margin:0}
+.window .keepsake .ql-book-slot .ql-book-remove{min-height:38px;font-size:13px;border-radius:14px;color:#8b394c;background:#fff3f5ed;border:1px solid #b9748566}

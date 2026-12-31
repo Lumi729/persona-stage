@@ -61,6 +61,29 @@ export async function setHallPhoto({albumId,room,members,itemId,asset,settings,s
     return archived;
 }
 
+// Only remove files that no other album still references.
+export function removeBook(settings,members,id){
+    const pair=correspondents(members),root=pairKey(members),books=settings.albumShelf?.[root]||[];
+    const book=books.find(b=>b.id===id);
+    if(id!==root&&!book)throw Error('纪念册已变化，请重新打开书架。');
+    const files=rows=>rows.flatMap(r=>[r.asset,...(r.illustrations||[]),...(r.artHistory||[]).map(h=>h.asset)]).filter(Boolean);
+    const assets=new Set(files(settings.pairAlbums?.[id]||[]));
+    delete settings.pairAlbums?.[id];
+    delete settings.loveStarts?.[id];
+    if(id===root)(settings.removedOriginals??={})[root]=true;
+    else settings.albumShelf[root]=books.filter(b=>b.id!==id);
+    if(settings.mailBook===id)settings.mailBook='';
+    if(pair)for(const k of Object.keys(settings.journalChats||{})){
+        let parts;
+        try{parts=JSON.parse(k)}catch{continue}
+        if(!Array.isArray(parts)||parts[0]!==pair.user||parts[1]!==pair.avatar)continue;
+        if(book?book.chat===parts[2]:!books.some(b=>b.chat===parts[2]))delete settings.journalChats[k];
+    }
+    for(const rows of Object.values(settings.pairAlbums||{}))
+        for(const a of files(rows||[]))assets.delete(a);
+    return [...assets];
+}
+
 export function createAlbum({getContext,hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,journal,illustrator,cover,done}){
     const album=el('section',null,'keepsake'),title=el('strong'),tabs=el('div',null,'book-tabs'),page=el('div',null,'book-page');
     const header=el('div',null,'book-heading');
@@ -83,7 +106,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         for(const child of hall.children)if(child!==album)child.inert=true;
         album.hidden=false;pairId=key;shelf();
     }
-    let bound='',pairId='';
+    let bound='',pairId='',uploads=0;
     const backShelf=button('书架',shelf);header.insertBefore(backShelf,header.lastChild);
     const mailboxList=()=>mailboxes(members,settings.letters).filter(b=>!bound||b.chat===bound);
     function shelf(){
@@ -97,10 +120,24 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         };
         const books=settings.albumShelf?.[pairId]||[];
         const shelfList=el('div',null,'ql-books');
-        for(const b of [{id:pairId,name:'初见 · 原纪念册',chat:''},...books]){
+        const original=!settings.removedOriginals?.[pairId]||settings.pairAlbums?.[pairId]?.length;
+        const visible=original?[{id:pairId,name:'初见 · 原纪念册',chat:''},...books]:books;
+        for(const b of visible){
             const btn=button('',()=>openBook(b));
             btn.append(el('strong',b.name),el('small',b.chat||'未分档 · 保留旧内容'),el('small',(settings.pairAlbums?.[b.id]?.length||0)+' 条珍藏'));
-            shelfList.append(btn);
+            const slot=el('div',null,'ql-book-slot');
+            const remove=button('删除本册',async()=>{
+                if(token!==version)return;
+                if(uploads||journal.busy()||illustrator.busy())return notify('正在保存照片、整理回忆或绘图，请完成后再删除。');
+                if(!confirm('删除《'+b.name+'》？'+(b.chat?'\n绑定存档 · '+b.chat:'')+'\n本册照片、插画、回忆、纪念日和手写信将永久删除，并停止本册续记。酒馆聊天、羁绊信件、展厅合照和其他册保留。'))return;
+                const assets=removeBook(settings,members,b.id);
+                save();shelf();
+                const results=await Promise.allSettled(assets.map(async a=>deleteAsset(a)));
+                notify(results.some(r=>r.status==='rejected')?'已删除本册，部分本机图片清理失败。':'已删除《'+b.name+'》');
+            });
+            remove.classList.add('ql-book-remove');
+            remove.setAttribute('aria-label','删除纪念册 '+b.name);
+            slot.append(btn,remove);shelfList.append(slot);
         }
         page.append(shelfList);
         const draft=el('details'),label=el('input'),select=el('select'),hint=info('');
@@ -387,6 +424,8 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         const target=key;
         file.onchange=async()=>{
             const selected=Array.from(file.files||[]);file.value='';if(!selected.length)return;
+            uploads++;
+            try{
             const items=[];upload.disabled=true;
             for(const [i,f] of selected.entries()){
                 upload.textContent='保存中 '+(i+1)+' / '+selected.length;
@@ -400,6 +439,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
             if(items.length)add(target,items);
             if(key===target&&tab===0){index=0;show(0)}
             if(items.length!==selected.length)notify('已保存 '+items.length+' 张，其他照片请检查格式、大小或本机空间。');
+            }finally{uploads--}
         };
         page.append(file,upload,info('可多选 · PNG / JPG / WebP，每张 8 MB 以内。图片只保存在本机浏览器。'));
         const records=data().filter(x=>x.type==='photo');
