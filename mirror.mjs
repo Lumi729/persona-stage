@@ -16,7 +16,7 @@ export function letterPrompt(user,character,profile,history,topic) {
         ...history.filter(m=>!m.is_system).map(m=>String(m.name||'')+'：'+String(m.mes||'')),
     ].join('\n');
 }
-export function createMirror({getContext,current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render}) {
+export function createMirror({mailChanged=()=>{},getContext,current,active,settings,save,profile,put,dataFor,displayName,showPanel,body,el,button,notify,render}) {
     const field=(title,input)=>{
         const label=el('label',null,'field');
         label.append(el('span',title),input);body.append(label);return input;
@@ -96,10 +96,10 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
         }),el('p','留空时简介跟随酒馆。保存的内容会随布景包导出。','hint'));
     }
     let writing=false;
-    function letters(){
+    function letters(pair){
         showPanel('羁绊 · 见字如晤');
-        const id=current(),c=getContext(),key=mailboxKey(id,c);
-        if(!key||id!==active()){
+        const id=pair?.user||current(),c=getContext(),key=mailboxKey(id,c);
+        if(!key||id!==active()||(pair&&c.characters[c.characterId].avatar!==pair.avatar)){
             body.append(el('p','请打开单人角色聊天，并跟随当前 User，避免不同身份串信。'));return;
         }
         const ch=c.characters[c.characterId];
@@ -109,7 +109,7 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
         for(const n of [0,5,10,20])count.add(new Option(n?String(n):'不附聊天',String(n)));
         const include=field('附上展示档案或 User 原文',el('input'));include.type='checkbox';
         const preview=field('发给酒馆当前 API 的正文 · 可删改',el('textarea'));preview.rows=7;
-        const valid=()=>current()===id&&active()===id&&mailboxKey(id,getContext())===key;
+        const valid=()=>(!!pair||current()===id)&&active()===id&&mailboxKey(id,getContext())===key;
         function refresh(){
             if(!valid()){preview.value='';return notify('聊天已切换，请重新打开信箱')}
             const history=+count.value?(getContext().chat||[]).filter(m=>!m.is_system).slice(-Number(count.value)):[];
@@ -129,7 +129,7 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
                 if(typeof response!=='string'||!response.trim())throw Error();
                 settings.letters??={};
                 (settings.letters[key]??=[]).unshift({date:new Date().toISOString(),text:response.trim()});
-                save();if(send.isConnected)letters();notify('收到一封新信');
+                save();mailChanged();if(send.isConnected)letters(pair);notify('收到一封新信');
             }catch{notify('来信未生成，请检查酒馆 API 连接和上下文长度。')}
             finally{writing=false;send.disabled=false;send.textContent='调用当前 API 写信'}
         });
@@ -137,7 +137,7 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
         for(const item of settings.letters?.[key]||[]){
             const paper=el('details',null,'letter');
             paper.append(el('summary','✉　'+new Date(item.date).toLocaleString()),el('p',item.text,'description'),
-                button('删除这封信',()=>{if(confirm('删除这封信？')){settings.letters[key]=settings.letters[key].filter(x=>x!==item);save();paper.remove()}}));
+                button('删除这封信',()=>{if(confirm('删除这封信？')){settings.letters[key]=settings.letters[key].filter(x=>x!==item);save();mailChanged();paper.remove()}}));
             body.append(paper);
         }
     }

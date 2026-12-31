@@ -223,3 +223,21 @@
 .diptych .masterpiece.joint .art-mount.custom-frame>span{inset:0}
 .diptych .museum-foot>div{max-width:72%}
 .diptych .museum-foot .inscription{white-space:pre-line;max-height:min(5.4em,13dvh)}
+.window .hall-controls{flex-wrap:wrap;gap:5px}
+.window .hall-controls button{padding-inline:10px}
+.window .hall-controls button[hidden],.keepsake[hidden],.keepsake input[hidden]{display:none}
+.keepsake:not([hidden]){position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;gap:12px;padding:14px;background:linear-gradient(90deg,#c4a58d55,transparent 4%,transparent 96%,#c4a58d55),linear-gradient(150deg,#fffaf1,#f8e8d7);color:#593830;font:14px/1.6 Georgia,"Songti SC",serif}
+.book-heading,.book-tabs,.book-nav{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.book-heading strong{font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.book-heading strong:before{content:"❦  ";color:#a05d4e}
+.window .keepsake button{border:1px solid #cca77d;border-radius:18px;font-size:13px;padding:7px 12px;min-height:34px;color:#6b4037;background:#fff9ed;white-space:nowrap}
+.book-tabs button{flex:1}
+.window .keepsake button[aria-pressed=true]{background:#80493f;color:#fff2d6}
+.book-page{min-height:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;padding:2px 4px 18px}
+.book-page .book-info{font:12px/1.65 system-ui;color:#835e52;margin:10px 0}
+.book-page :is(input,textarea,select){display:block;width:100%;min-width:0;padding:9px;font:14px/1.6 system-ui;border:1px solid #d9b89d;border-radius:9px;background:#fffdf6;color:#54352e;margin:5px 0 10px}
+.book-page :is(article,details){background:#fffaf0c9;border:1px solid #e2c7a6;border-radius:9px;padding:10px;margin:10px 0}
+.book-page summary{cursor:pointer}
+.book-page :is(article,details) p{white-space:pre-wrap;line-height:1.9}
+.book-print{padding:8px;background:#fffefa;box-shadow:0 3px 9px #53372121;margin:12px 2px}
+.book-print img{display:block;width:100%;max-height:40dvh;object-fit:contain}

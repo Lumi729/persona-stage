@@ -1,4 +1,4 @@
-export const VERSION='0.4.11';
+export const VERSION='0.4.12';
 
 export async function requestExtension(folder,headers,action,fetcher=fetch,beforeUpdate=async()=>{}){
     if(!/^third-party\/[^/]+$/.test(folder)||!['version','update'].includes(action))

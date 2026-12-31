@@ -1,3 +1,4 @@
+import {createAlbum} from './album.mjs';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0411';
 export function exhibition(all,order){
     const available=new Set(all);
@@ -12,7 +13,7 @@ export function neighbors(ids,index){
     if(!ids.length)return [];
     return (ids.length===1?[0]:[-2,-1,0,1,2]).map(slot=>({slot,id:ids[((index+slot)%ids.length+ids.length)%ids.length]}));
 }
-export function gallery({stage,win,el,button,settings,save,entries:users,current,name:userName,profile,readAsset,select,visible,notify,thumbnail:userThumb,characters=()=>[],charThumb=()=>null,storeAsset,deleteAsset,pauseTheme}){
+export function gallery({stage,win,el,button,settings,save,entries:users,current,name:userName,profile,readAsset,select,visible,notify,thumbnail:userThumb,characters=()=>[],charThumb=()=>null,write,storeAsset,deleteAsset,pauseTheme}){
     let chars=new Map();
     const entries=()=>room().duo?[...users(),...chars.values()]:users();
     const name=id=>isChar(id)?chars.get(id)?.name||id.slice(5):userName(id);
@@ -35,6 +36,13 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     const roomsButton=button('展厅',()=>manager.open(focus)),full=button('沉浸',()=>immerse(true));
     const strip=el('div',null,'hall-controls'),inscription=el('small',null,'inscription');
     strip.append(roomsButton,manager.sound,full);hall.insertBefore(strip,wall);plaque.insertBefore(inscription,number);
+    const album=createAlbum({hall,settings,save,el,button,name,notify,readAsset,storeAsset,deleteAsset,write,done:schedule});
+    const book=button('纪念册',()=>{
+        const members=groups.get(focus);
+        if(members?.length!==2)return;
+        clearTimeout(timer);album.open(members,pairConfig(members));
+    });
+    book.hidden=true;strip.insertBefore(book,manager.sound);
     const scenery=el('div',null,'hall-scenery'),veil=el('div',null,'hall-veil');
     hall.append(scenery,veil);
     function scene(){
@@ -148,7 +156,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         settings.gallery=false;save();auto=false;refresh();if(id)select(id,groups.get(id)?.[1])}
     function schedule(){
         clearTimeout(timer);play.textContent=auto?'暂停':'巡展';
-        if(editor.hidden&&!manager.isOpen()&&auto&&visible()&&!hall.hidden&&ids.length>1&&!document.hidden&&!drag)timer=setTimeout(()=>move(1),4800);
+        if(editor.hidden&&!manager.isOpen()&&!album.isOpen()&&auto&&visible()&&!hall.hidden&&ids.length>1&&!document.hidden&&!drag)timer=setTimeout(()=>move(1),4800);
     }
     document.addEventListener('visibilitychange',schedule);
     function make(id,slot){
@@ -238,14 +246,15 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         schedule();
     };
     wall.onlostpointercapture=wall.onpointercancel=e=>{if(drag?.id===e.pointerId){drag=null;schedule()}};
-    hall.onkeydown=e=>{if(!editor.hidden||manager.isOpen())return;if(e.key==='Escape')immerse(false);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+    hall.onkeydown=e=>{if(!editor.hidden||manager.isOpen()||album.isOpen())return;if(e.key==='Escape')immerse(false);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
     function refresh(){
+        if(album.isOpen())album.close();
         clear();
         if(settings.gallery&&visible())chars=characterList(characters());
         const all=allIds();
         if(lastRoom!==room().key){focus='';lastRoom=room().key}
         groups=new Map(worksFor(all,room()).map(pair=>[pair[0],pair]));
-        ids=[...groups.keys()];
+        ids=[...groups.keys()];book.hidden=!room().duo||!ids.length;
         hall.dataset.skin=room().skin||'classic';hall.classList.toggle('diptych',!!room().duo);
         top.querySelector('span').textContent=room().title;
         roomsButton.textContent='展厅';
@@ -263,7 +272,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         if(!ids.includes(focus))focus=!Array.isArray(room().order)&&ids.includes(current())?current():ids[0];
         paint();
     }
-    return {refresh};
+    return {refresh,mailChanged:album.changed};
 }
 
 // Keep native scrolling until a stationary hold. Touch listeners are registered
