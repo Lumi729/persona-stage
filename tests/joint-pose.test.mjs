@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {jointEditor,jointPose,applyJoint} from '../joint-pose.mjs';
+import {jointEditor,jointPose,applyJoint,portraitState} from '../joint-pose.mjs';
 function fixture(){
     const el=()=>({append(...children){this.children=children},setAttribute(){}});
     const button=(text,click)=>({text,click});
@@ -36,4 +36,36 @@ test('two fingers take over from swipe and clamp scale before saving',()=>{
  wall.onpointermove(event(100,20,2));assert.equal(tray.children[1].value,200);
  assert.equal(editor.up(event(100,20,2)),true);assert.equal(editor.up(event(10,20)),true);
  assert.deepEqual(jointPose(card.pair),{scale:2,offsetX:0,offsetY:0});editor.close();
+});
+test('framing follows the individual after reorder, without overwriting home, other art or rooms',()=>{
+ const room={},single={},members=['user','char/b'],cfg=Object.freeze({image:'dress',scale:1.15,offsetX:8,offsetY:3,mirror:true});
+ const state=portraitState(room,members,'user',cfg);
+ assert.equal(jointPose(state).scale,1.15);
+ state.pose={photo:state.photo,scale:1.4,offsetX:-12,offsetY:5};
+ const read=(hall,ids,id,profile)=>jointPose(portraitState(hall,ids,id,profile));
+ assert.deepEqual(read(JSON.parse(JSON.stringify(room)),[...members].reverse(),'user',cfg),{scale:1.4,offsetX:-12,offsetY:5});
+ assert.equal(read(room,members,'char/b',{}).scale,1);
+ assert.equal(read(room,['user'],'user',cfg).scale,1.15);
+ assert.equal(read(room,members,'user',{image:'new'}).scale,1);
+ assert.equal(read(single,members,'user',cfg).scale,1.15);
+ const img={style:{}};applyJoint(img,jointPose(state),true);
+ assert.match(img.style.transform,/scaleX\(-1\)/);
+});
+test('two frames have separate zoom and reset, a pinch across frames stays on the first',()=>{
+ const room={},ids=['a','char/b'];
+ const cards=ids.map(id=>({photo:{alt:id,parentElement:{clientWidth:100,clientHeight:200}},asset:id,pair:portraitState(room,ids,id,{})}));
+ const el=()=>({append(...children){this.children=children},setAttribute(){}});
+ const button=(text,click)=>({...el(),text,click});
+ const wall={setPointerCapture(){}},hall=el();
+ const editor=jointEditor({wall,hall,el,button,center:()=>null,targets:()=>cards,save(){},schedule(){},renderPose(){}});
+ const [tray,sides]=hall.children;
+ const event=(i,x)=>({clientX:x,clientY:10,pointerId:i,preventDefault(){}});
+ editor.down(event(1,40),cards[1]);editor.down(event(2,20),cards[0]);
+ wall.onpointermove(event(2,10));editor.up(event(2,10));editor.up(event(1,40));
+ assert.equal(jointPose(cards[1].pair).scale,1.5);assert.equal(jointPose(cards[0].pair).scale,1);
+ sides.children[0].click();tray.children[0].click();
+ assert.equal(jointPose(cards[0].pair).scale,.95);
+ sides.children[1].click();tray.children[4].click();
+ assert.equal(jointPose(cards[1].pair).scale,1);assert.equal(jointPose(cards[0].pair).scale,.95);
+ editor.close();assert.equal(sides.hidden,true);
 });

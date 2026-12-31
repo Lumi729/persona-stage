@@ -1,4 +1,4 @@
-import {applyJoint,jointPose,jointEditor} from './joint-pose.mjs';
+import {applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0418';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';
 export function exhibition(all,order){
@@ -37,13 +37,18 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     const roomsButton=button('展厅',()=>manager.open(focus)),full=button('沉浸',()=>immerse(true));
     const strip=el('div',null,'hall-controls'),inscription=el('small',null,'inscription');
     strip.append(roomsButton,manager.sound,full);hall.insertBefore(strip,wall);plaque.insertBefore(inscription,number);
-    const center=()=>cards.find(c=>c.slot===0&&c.photo);
-    const pose=jointEditor({hall,wall,el,button,save,schedule,center,renderPose(card,p){
-        for(const c of cards)if(c.pair===card.pair&&c.photo)applyJoint(c.photo,p);
+    const center=()=>cards.find(c=>c.slot===0);
+    const frames=c=>c?.photo?[c]:c?.portraits||[];
+    const targets=()=>frames(center());
+    const pose=jointEditor({hall,wall,el,button,save,schedule,center,targets,renderPose(card,p){
+        for(const c of cards)for(const target of frames(c)){
+            if(target.pair===card.pair||(card.pair.key&&target.pair.key===card.pair.key))
+                applyJoint(target.photo,p,target.mirror);
+        }
     }});
     const scaleButton=button('缩放',()=>pose.open());
     scaleButton.hidden=true;strip.append(scaleButton);
-    function syncZoom(){scaleButton.hidden=!center()}
+    function syncZoom(){scaleButton.hidden=!targets().length}
     async function cover(members,itemId,asset){
         const target=room(),key=pairKey(members);
         const valid=()=>album.isOpen()&&room()===target&&pairKey(groups.get(focus)||[])===key;
@@ -85,7 +90,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         else{auto=priorAuto;manager.stop()}
         schedule();
     }
-    hall.addEventListener('click',e=>{if(immersive&&e.target!==full&&!wall.contains(e.target)&&!e.target.closest('.joint-tray'))immerse(false)});
+    hall.addEventListener('click',e=>{if(immersive&&e.target!==full&&!wall.contains(e.target)&&!e.target.closest('.joint-tray,.joint-sides'))immerse(false)});
     hall.tabIndex=-1;
     const editor=el('section',null,'curator'),list=el('div',null,'catalogue'),count=el('strong'),search=el('input');
     const arrange=button('布展',openEditor);
@@ -186,7 +191,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         wall.append(frame);
         frame.onclick=e=>{if(!e.detail)immersive?immerse(false):c.slot?move(Math.sign(c.slot)):leave(id)};
         const pair=pairConfig(members);
-        const split=()=>{for(const member of members)portrait(c,member)};
+        const split=()=>{for(const member of members)portrait(c,member);syncZoom()};
         if(pair.joint&&pair.photo){
             readAsset(pair.photo).then(blob=>{
                 if(c.dead)return;
@@ -217,6 +222,10 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         mat.append(img);mount.append(mat);c.frame.append(mount);
         overlayFrame(c,mount,config.frame);
         const cfg=isChar(id)?{}:profile(id),avatar=portraitUrl(id);
+        const state=portraitState(room(),groups.get(c.id),id,cfg);
+        const target={mount,photo:img,pair:state,asset:state.photo,mirror:!!(cfg.image&&cfg.mirror)};
+        (c.portraits??=[]).push(target);
+        applyJoint(img,jointPose(state),target.mirror);
         const loadAvatar=()=>{
             if(c.dead)return;
             img.onerror=()=>{img.onerror=null;const thumb=thumbnail(id);if(thumb)img.src=thumb};
@@ -226,7 +235,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
             if(c.dead)return;
             if(!blob)return loadAvatar();
             img.onerror=loadAvatar;img.src=URL.createObjectURL(blob);c.urls.push(img.src);
-            img.style.objectFit=cfg.fit;img.style.transform='translate('+cfg.offsetX+'%,'+cfg.offsetY+'%) scale('+cfg.scale+') scaleX('+(cfg.mirror?-1:1)+')';
+            img.style.objectFit=cfg.fit;
         }).catch(loadAvatar);else loadAvatar();
         return c;
     }
@@ -247,7 +256,7 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
         const pair=pairConfig(members);
         const caption=[pair.relation,pair.anniversary].filter(Boolean).join(' · ');
         inscription.textContent=[caption,pair.line,members.map(id=>manager.art(id).text).filter(Boolean).join(' · ')].filter(Boolean).join('\n');
-        hall.querySelector('.museum-tip').textContent=pair.joint?'长按合照拖动 · 双指缩放 · 左右滑动换画':members.some(isChar)?'左右滑动 · 轻触中央画作放大':'左右滑动 · 轻触中央画作入镜';
+        hall.querySelector('.museum-tip').textContent=members.length===2&&!pair.joint?'长按左框或右框调整 · 双指缩放':'长按拖动 · 双指缩放 · 左右滑动换画';
         number.textContent=String(i+1).padStart(2,'0')+'   /   '+String(ids.length).padStart(2,'0');
         prev.disabled=next.disabled=play.disabled=ids.length<2;schedule();
     }
@@ -258,7 +267,9 @@ export function gallery({stage,win,el,button,settings,save,entries:users,current
     wall.onpointerdown=e=>{
         if(e.button!==0)return;
         const card=cards.find(c=>c.frame.contains(e.target));
-        if((!drag||drag.card===center())&&pose.down(e,card)){drag=null;clearTimeout(timer);return}
+        const framesHere=frames(card);
+        const target=framesHere.length===1?framesHere[0]:framesHere.find(x=>x.mount.contains(e.target));
+        if((!drag||drag.card===center())&&pose.down(e,target)){drag=null;clearTimeout(timer);return}
         if(drag||pose.editing())return;
         drag={x:e.clientX,y:e.clientY,id:e.pointerId,card};
         wall.setPointerCapture(e.pointerId);clearTimeout(timer);

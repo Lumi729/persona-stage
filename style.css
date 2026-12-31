@@ -262,3 +262,9 @@
 .window .louvre .joint-tray:not([hidden]){inset:auto 3% 12px;background:#fff6e7;color:#5d382d;border:1px solid #e4c297;z-index:5}
 .window .louvre .joint-tray button{padding:6px;background:#fffaf1;border:1px solid #dab68e;color:#5d382d;border-radius:16px}
 .window .louvre .joint-tray input{accent-color:#945946}
+.salon .masterpiece[data-place="0"]{touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.salon .masterpiece img{-webkit-user-drag:none}
+.salon .masterpiece .art-mount.pose-selected{outline:2px solid #fff0b1;outline-offset:3px}
+.joint-sides:not([hidden]){position:absolute;inset:auto 3% 72px;display:flex;gap:6px;justify-content:center;z-index:5}
+.window .louvre .joint-sides button{min-width:0;max-width:49%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;border-radius:18px;border:1px solid #dec091;background:#523535f5;color:#ffe6bb;padding:7px 12px}
+.window .louvre .joint-sides button[aria-pressed=true]{background:#ffefca;color:#57362d}
