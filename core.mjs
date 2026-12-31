@@ -21,7 +21,7 @@ export function parsePackage(raw){if(!raw||raw.format!=='persona-stage'||raw.ver
 export function cleanOutfit(x={}) {
  if (!x || typeof x !== 'object') x={};
  const pose=cleanProfile(x);
- return {id:str(x.id,150),name:str(x.name,100)||'未命名穿搭',positive:str(x.positive,20000),negative:str(x.negative,20000),image:str(x.image,150),scale:pose.scale,offsetX:pose.offsetX,offsetY:pose.offsetY,mirror:pose.mirror,fit:pose.fit};
+ return {id:str(x.id,150),name:str(x.name,100)||'未命名穿搭',description:str(x.description,20000),positive:str(x.positive,20000),negative:str(x.negative,20000),image:str(x.image,150),scale:pose.scale,offsetX:pose.offsetX,offsetY:pose.offsetY,mirror:pose.mirror,fit:pose.fit};
 }
 export function cleanWardrobe(x={}) {
  if (!x || typeof x !== 'object') x={};

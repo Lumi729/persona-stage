@@ -106,3 +106,13 @@
 .qianli-update button{display:block;width:100%;margin:10px 0;min-height:40px}
 .qianli-update small{display:block;opacity:.8}
 @media(max-width:370px){.window:not(.plain) header strong{font-size:15px;letter-spacing:1px}}
+.fitting fieldset{border:none;padding:0;margin:0;min-width:0}
+.fitting .hint{position:sticky;top:0;background:var(--base);padding:9px;z-index:2;line-height:1.5}
+.fitting button{width:100%;padding:11px;margin:5px 0}
+.fitting button[hidden]{display:none}
+.fitting details{margin:9px 0;padding:12px}
+.fitting summary{overflow-wrap:anywhere;line-height:1.55;font-weight:600}
+.fitting .field{margin:12px 0}
+.fitting pre,.fitting .extract{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32dvh;overflow:auto;font:inherit;line-height:1.65}
+.fitting .outfit-preview{margin:10px auto;border-radius:16px}
+.fitting .field textarea{min-height:105px}
