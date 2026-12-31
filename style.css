@@ -21,3 +21,47 @@
 .panel-body details{margin:15px 0;padding:10px;border:1px solid color-mix(in srgb,var(--accent),transparent 65%);border-radius:6px}
 .panel-body summary{cursor:pointer}
 .music-results .row button{font-size:12px}
+
+/* 千梨镜 · 银梨花镜 */
+.window:not(.expanded){width:min(398px,100vw);height:min(720px,96dvh)}
+.window:not(.plain){
+ --silver:conic-gradient(from 22deg,#fff9eb,#abb5cf 12%,#fff 19%,#b098b0 27%,#f6e7ce 36%,#fff 42%,#a3a3bc 55%,#fafaff 62%,#b8b3c7 73%,#fff7f4 86%,#9f92b1 94%,#fff9eb);
+ border:1px solid #fff9;border-radius:26px;box-shadow:inset 0 0 0 3px #ffffff30,0 20px 72px #170c3855;
+}
+.window:not(.plain) header,.window:not(.plain) footer,.destinations{
+ background:linear-gradient(112deg,#faf1f7,#f0e9f9 47%,#fff9f1);color:#594261
+}
+.window:not(.plain) header strong{font:600 20px Georgia,"Songti SC",serif;letter-spacing:4px}
+.window:not(.plain) header button,.window:not(.plain) footer button,.window .destinations button{
+ background:#ffffff80;color:#614768;border:1px solid #b79fb266;border-radius:20px
+}
+.destinations{display:flex;flex-shrink:0;gap:4px;padding:8px 6px 4px;justify-content:space-evenly}
+.window .destinations button{flex:1;padding:9px 1px;font:600 14px "Songti SC",serif;letter-spacing:1px}
+.window .destinations button:hover{background:#fff;border-color:#af7ca1}
+.window:not(.plain) .stage{background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--accent),white 80%),transparent 65%),linear-gradient(140deg,#efe7fa,#e0c6dc 50%,#acabc9);color:#412e52}
+.stage{container-type:size}
+.window:not(.plain) .stage-top label,.window:not(.plain) .stage-top button{background:#fff9;color:#554060;border:1px solid #fffc;border-radius:20px;padding:5px 9px}
+.window:not(.plain) .looking{position:absolute;inset:46px 0 78px;margin:auto;width:min(85%,calc((100cqh - 124px)*.79));aspect-ratio:.79;height:auto;max-height:calc(100% - 124px);z-index:2}
+.window:not(.plain) .rim{position:absolute;inset:0;border-radius:50%;background:var(--silver);box-shadow:0 13px 22px #472c6550,inset 0 0 1px 2px #fff,0 0 0 1px #8d7799,0 0 0 5px #fff6}
+.rim:before,.rim:after{content:"";position:absolute;border-radius:50%;inset:4px;border:2px dotted #fff;box-shadow:0 0 0 1px #72657a77}
+.rim:after{inset:10px;background:radial-gradient(ellipse at 32% 20%,#fffb,#ffffff66 40%,#62507444),linear-gradient(130deg,#d7ebff,#e4c2e1);border:2px solid #fff}
+.window:not(.plain) .actors{inset:12px;overflow:hidden;border-radius:50%;gap:0}
+.window:not(.plain) .actors:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 24px #53416677,inset 1px 1px 5px #fff;background:linear-gradient(122deg,transparent 12%,#fff6 17%,transparent 24% 65%,#ffffff30 68%,transparent 75%);background-size:170% 100%;animation:shine 2s ease-out both}
+@keyframes shine{from{background-position:100% 0}to{background-position:15% 0}}
+.window:not(.plain) .actor img{mask-image:none;animation:none}
+.window:not(.plain) .portrait img{object-fit:cover!important}
+.window:not(.plain) .actor:after,.plain .crest,.plain .rim{display:none}
+.crest{position:absolute;left:50%;transform:translateX(-50%);top:-18px;z-index:4;white-space:nowrap;color:#79587a;background:var(--silver);border:1px solid white;padding:2px 12px;border-radius:70% 70% 45% 45%;font:21px Georgia;box-shadow:0 3px 8px #55356744;pointer-events:none}
+.window:not(.plain) .caption{bottom:5px;background:#fff9;border:1px solid #fffb;border-radius:20px;padding:6px;text-shadow:none;color:#4c3559}
+.window:not(.plain) .caption h2{margin:0;font:600 19px Georgia,"Songti SC",serif;letter-spacing:4px}
+.caption p:empty{display:none}
+.window:not(.plain) .caption p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:1px}
+.window:not(.plain) .caption .lyric{color:#73577e}
+.window:not(.plain) .panel{--base:#fbf6fc;--secondary:#725778;--accent:#9c648c;color:#493750}
+.window:not(.plain) .panel button{border-radius:15px}
+.extract{display:flex;align-items:flex-start;gap:10px;padding:10px 2px;border-bottom:1px solid #ae95b345;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+.extract input{flex:none;margin-top:5px}
+.panel-body details.letter{background:#fffbef;color:#563d45;padding:18px;line-height:1.9;font-family:Georgia,"Songti SC",serif;box-shadow:0 4px 12px #44203615}
+.window:not(.plain) .playtime{color:#5e4668}
+@media(max-height:510px){.window:not(.plain) .looking{inset:36px 0 38px;width:min(78%,max(60px,calc((100cqh - 74px)*.79)));max-height:calc(100% - 74px)}.crest,.caption p{display:none}.destinations,.window footer,.window header{padding:3px}.window .destinations button{padding:5px 0}}
+@media(prefers-reduced-motion:reduce){.window:not(.plain) .actors:after{animation:none}}
