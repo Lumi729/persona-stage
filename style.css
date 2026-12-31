@@ -323,3 +323,8 @@
 .plate-design output{min-width:6ch}
 .plate-design button{flex-shrink:0}
 .plate-editing .museum-foot>div>*{touch-action:none;user-select:none}
+.museum-foot .plate-line{position:absolute;top:50%;left:50%;translate:-50% -50%;width:max-content;white-space:pre;line-height:1.3;min-width:1em;min-height:1em;pointer-events:none}
+.plate-editing .plate-line{pointer-events:auto}
+.plate-editing .plate-line.line-active{outline:1px dashed #bc874f;outline-offset:3px;z-index:2}
+.plate-design [hidden]{display:none!important}
+.plate-design input[type=text]{flex:1 1 120px;min-width:90px;padding:7px;border:1px solid #d6b496;border-radius:8px;color:#63372d;background:#fffaf2;font-size:16px}

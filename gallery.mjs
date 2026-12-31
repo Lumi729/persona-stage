@@ -1,4 +1,4 @@
-import {plateEditor} from './plaque.mjs?v=0424';
+import {plateEditor} from './plaque.mjs?v=0425';
 import {frameState,applyFrames,applyJoint,jointPose,jointEditor,portraitState} from './joint-pose.mjs?v=0420';
 import {createAlbum,setHallPhoto} from './album.mjs?v=0416';
 import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0415';

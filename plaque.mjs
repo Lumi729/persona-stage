@@ -39,7 +39,7 @@ export async function downloadFont(link,signal){
 export function plaqueState(room,members){
     const key=JSON.stringify([...members].sort());
     const old=room.plateLayouts?.[key];
-    return {key,art:old?.art||"",letters:old?.letters||{},x:old?.x??0,y:old?.y??0,size:old?.size??100,angle:old?.angle??0};
+    return {key,lines:old?.lines||[],sequence:old?.sequence||0,hiddenFields:old?.hiddenFields||{},art:old?.art||"",letters:old?.letters||{},x:old?.x??0,y:old?.y??0,size:old?.size??100,angle:old?.angle??0};
 }
 export function dragPlate(start,from,to,width,height){
     const delta=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
@@ -94,7 +94,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         Object.assign(record,patch);dirty=true;render();commit();
     }
     function close(){
-        request?.abort();request=null;link.value='';textDrag=null;details.open=false;points.clear();base=null;commit();panel.hidden=true;
+        removeLine.textContent='删除此行';request?.abort();request=null;link.value='';textDrag=null;details.open=false;points.clear();base=null;commit();panel.hidden=true;
         hall.classList.remove('plate-editing');panel.classList.remove('dock-low');
     }
     function finish(){close();resume()}
@@ -189,7 +189,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         const controller=request=new AbortController();
         const timer=setTimeout(()=>controller.abort(),45000);
         const valid=()=>token===generation&&key===part.value&&!panel.hidden&&request===controller;
-        link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=true;
+        add.disabled=removeLine.disabled=link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=true;
         applyLink.textContent='导入中…';
         let id;
         try{
@@ -208,19 +208,75 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
             clearTimeout(timer);
             if(request===controller)request=null;
             applyLink.textContent='导入链接';
-            link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=false;
+            add.disabled=removeLine.disabled=link.disabled=applyLink.disabled=addFont.disabled=part.disabled=delFont.disabled=false;
         }
+    }
+    const lineRow=el('div'),editor=el('input'),add=button('新增文字',addLine);
+    const removeLine=button('删除此行',deleteLine),toggle=button('隐藏此行',()=>{
+        const key=part.value;
+        record.hiddenFields={...record.hiddenFields,[key]:!record.hiddenFields[key]};
+        dirty=true;paintText();commit();
+    });
+    editor.type='text';editor.placeholder='输入这一行的文字';editor.setAttribute('aria-label','自定义文字');
+    lineRow.append(add,editor,removeLine,toggle);
+    function lineTitle(line){return '✎ '+(line.text.trim()||'空白行')}
+    function syncLines(selected){
+        while(plaque.children.length>3)plaque.lastElementChild.remove();
+        while(part.children.length>3)part.lastElementChild.remove();
+        fields.length=3;
+        for(const line of record?.lines||[]){
+            fields.push(line.id);
+            const opt=el('option',lineTitle(line));opt.value=line.id;part.append(opt);
+            plaque.append(el('span',line.text,'plate-line'));
+        }
+        part.value=fields.includes(selected)?selected:fields[0];
+        link.value='';removeLine.textContent='删除此行';
+    }
+    function addLine(){
+        if(!record||part.disabled)return;
+        const id='line-'+(++record.sequence);
+        const line={id,text:'新文字'};
+        const occupied=new Set(record.lines.map(item=>record.letters[item.id]?.ty||0));
+        let ty=-48;
+        while(occupied.has(ty)&&ty>-288)ty-=24;
+        if(occupied.has(ty))ty=Array.from({length:601},(_,i)=>i-300).find(y=>!occupied.has(y))??0;
+        record.lines=[...record.lines,line];
+        syncLines(id);letter({ty,px:16});
+        editor.focus();editor.select();
+    }
+    editor.oninput=()=>{
+        const key=part.value,i=fields.indexOf(key);
+        if(i<3)return;
+        const line={id:key,text:editor.value};
+        record.lines=record.lines.map(item=>item.id===key?line:item);
+        plaque.children[i].textContent=line.text;part.children[i].textContent=lineTitle(line);
+        removeLine.textContent='删除此行';dirty=true;commit();
+    };
+    function deleteLine(){
+        const key=part.value,i=fields.indexOf(key);
+        if(i<3||part.disabled)return;
+        if(removeLine.textContent!=='确认删除'){removeLine.textContent='确认删除';return}
+        const asset=record.letters[key]?.fontId;
+        record.lines=record.lines.filter(item=>item.id!==key);
+        record.letters={...record.letters};delete record.letters[key];release(key);
+        syncLines(fields[i+1]||fields[i-1]);dirty=true;paintText();commit();
+        if(asset)deleteAsset(asset).catch(()=>{});
     }
     function paintText(){
         fields.forEach((key,i)=>{
             const node=plaque.children[i],style=record?.letters[key]||{};
             node.style.transform=style.tx||style.ty||style.tilt?'translate('+(style.tx||0)+'px,'+(style.ty||0)+'px) rotate('+(style.tilt||0)+'deg)':'';
-            node.style.position=style.tx||style.ty||style.tilt?'relative':'';
+            node.style.position=i>=3?'absolute':style.tx||style.ty||style.tilt?'relative':'';
+            node.style.visibility=record?.hiddenFields[key]?'hidden':'';
+            node.classList.toggle('line-active',i>=3&&key===part.value);
             node.style.fontFamily=style.font==='自定义'?(faces.get(key)?.family||''):(fonts[style.font]||'');
             Object.assign(node.style,plateEffects(style));
             node.style.fontSize=style.px?style.px+'px':'';
             node.style.color=style.color||'';
             if(key===part.value){
+                editor.hidden=removeLine.hidden=i<3;toggle.hidden=i>=3;
+                toggle.textContent=record?.hiddenFields[key]?'显示此行':'隐藏此行';
+                if(i>=3&&editor.value!==record.lines[i-3].text)editor.value=record.lines[i-3].text;
                 [...rows,...placement].forEach(item=>item.sync(style));
                 custom.disabled=delFont.hidden=!style.fontId;
                 status.textContent=style.filename||'TTF / OTF / WOFF / WOFF2';
@@ -241,7 +297,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         }
         dirty=true;paintText();render();commit();
     }
-    part.onchange=()=>{link.value='';paintText()};font.onchange=()=>letter({font:font.value});
+    part.onchange=()=>{removeLine.textContent='删除此行';link.value='';paintText()};font.onchange=()=>letter({font:font.value});
     color.oninput=()=>letter({color:color.value});pixels.oninput=()=>letter({px:Number(pixels.value)});
     let url='',revision=0;
     async function paintArt(){
@@ -279,7 +335,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     const artRow=el('div'),textRow=el('div'),sizeRow=el('div');
     artRow.append(upload,remove,file,el('small','建议透明横图 · ≤8 MB'));
     textRow.append(part,font,color);sizeRow.append(el('span','字号'),pixels,value,button('还原文字',()=>letter(null)));
-    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,tools,...placement.map(item=>item.row),sizeRow,fontRow,linkRow,...rows.map(item=>item.row),el('small','每栏单独设置 · 强度为 0 关闭效果'));
+    details.append(el('summary','名牌美化 · 底图与文字'),artRow,textRow,lineRow,tools,...placement.map(item=>item.row),sizeRow,fontRow,linkRow,...rows.map(item=>item.row),el('small','每栏单独设置 · 强度为 0 关闭效果'));
     panel.append(details);
     const xy=e=>({x:e.clientX,y:e.clientY});
     function rebase(){base={record:{...record},points:[...points.values()]}}
@@ -300,6 +356,7 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
         if(textDrag?.id===e.pointerId){
             e.stopPropagation();
             const {start,key,x,y}=textDrag;
+            if(!fields.includes(key))return;
             record.letters={...record.letters,[key]:{...start,...shiftText(start,e.clientX-x,e.clientY-y,record.angle,record.size)}};
             dirty=true;paintText();return;
         }
@@ -323,7 +380,8 @@ export function plateEditor({readAsset,storeAsset,deleteAsset,notify,hall,plaque
     }
     function bind(members){
         close();owner=room();record=members?.length?plaqueState(owner,members):null;
-        entry.hidden=!record;paintArt();loadFonts();paintText();render();
+        for(const key of faces.keys())release(key);
+        syncLines(part.value);entry.hidden=!record;paintArt();loadFonts();paintText();render();
     }
     return {entry,bind,close,finish,editing:()=>!panel.hidden};
 }

@@ -52,3 +52,17 @@ test('font downloads require HTTPS and omit credentials',async t=>{
     assert.equal(fetcher.mock.callCount(),0);
     assert.equal(await (await downloadFont('https://example.org/font.woff')).text(),'woff');
 });
+
+test('custom text stays paired with its own style after deleting a middle line',()=>{
+    const members=['a','char/b'],key=plaqueState({},members).key;
+    const lines=[{id:'line-1',text:'First'},{id:'line-3',text:'Last'}];
+    const letters={'line-3':{tx:13,ty:-70,tilt:-7,fontId:'font',glow:65}};
+    const room={plateLayouts:{[key]:{lines,sequence:3,letters,hiddenFields:{编号:true}}}};
+    const restored=plaqueState(JSON.parse(JSON.stringify(room)),members.reverse());
+    assert.deepEqual(restored.lines,lines);
+    assert.deepEqual(restored.letters[restored.lines[1].id],letters['line-3']);
+    assert.equal(restored.sequence,3);
+    assert.equal(restored.hiddenFields.编号,true);
+    assert.deepEqual(plaqueState(room,['a']).lines,[]);
+    assert.deepEqual(plaqueState({},members).lines,[]);
+});
