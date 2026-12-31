@@ -13,3 +13,6 @@ body>#qianli-floating{
 }
 #qianli-floating svg{pointer-events:none}
 body>#qianli-floating[hidden],body>#qianli-floating.launcher-disabled{display:none!important}
+#qianli-floating.qianli-new:after{content:"";position:absolute;right:0;top:0;background:#d43d64;border:1px solid white;width:9px;height:9px;border-radius:50%}
+#persona-stage-settings .qianli-update{padding:10px 0;overflow-wrap:anywhere}
+#persona-stage-settings .qianli-update .menu_button{display:block;width:100%;height:auto;min-height:2.6em;margin:8px 0;white-space:normal}

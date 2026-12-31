@@ -141,5 +141,5 @@ export function createMirror({getContext,current,active,settings,save,profile,pu
             body.append(paper);
         }
     }
-    return {archive,letters};
+    return {archive,letters,isWriting:()=>writing};
 }
