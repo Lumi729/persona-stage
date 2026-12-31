@@ -78,3 +78,19 @@ test('pairs stay together across missing portraits and unpaired entries wait',()
  assert.deepEqual(worksFor(['b','c','d','e'],room),[['c','d']]);
  assert.deepEqual(worksFor(['a','c','e'],room),[]);
 });
+import {pairKey,characterList,portraitUrl} from '../rooms.mjs';
+test('pair artwork follows both members regardless of side, not a slot',()=>{
+ assert.equal(pairKey(['a','char/b']),pairKey(['char/b','a']));
+ assert.notEqual(pairKey(['a','char/b']),pairKey(['a','b']));
+ assert.notEqual(pairKey(['a,b','c']),pairKey(['a','b,c']));
+});
+test('character and persona with the same file name stay independent',()=>{
+ const chars=characterList([{avatar:'b.png',name:'Bob'},{avatar:'none'},null]);
+ assert.equal(chars.get('char/b.png').name,'Bob');
+ assert.equal(chars.size,1);
+ const all=['b.png',...chars.keys()];
+ assert.deepEqual(worksFor(all,{duo:true,order:all}),[all]);
+ assert.deepEqual(worksFor(all,{duo:false,order:all}),[['b.png']]);
+ assert.equal(portraitUrl('char/b #1.png'),'/characters/b%20%231.png');
+ assert.equal(portraitUrl('b.png'),'/User%20Avatars/b.png');
+});

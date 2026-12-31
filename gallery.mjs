@@ -1,4 +1,4 @@
-import {createRooms,worksFor} from './rooms.mjs';
+import {createRooms,worksFor,isChar,pairKey,portraitUrl,characterList} from './rooms.mjs?v=0411';
 export function exhibition(all,order){
     const available=new Set(all);
     return Array.isArray(order)?[...new Set(order)].filter(id=>available.has(id)):[...available];
@@ -12,10 +12,15 @@ export function neighbors(ids,index){
     if(!ids.length)return [];
     return (ids.length===1?[0]:[-2,-1,0,1,2]).map(slot=>({slot,id:ids[((index+slot)%ids.length+ids.length)%ids.length]}));
 }
-export function gallery({stage,win,el,button,settings,save,entries,current,name,profile,readAsset,select,visible,notify,thumbnail,storeAsset,deleteAsset,pauseTheme}){
+export function gallery({stage,win,el,button,settings,save,entries:users,current,name:userName,profile,readAsset,select,visible,notify,thumbnail:userThumb,characters=()=>[],charThumb=()=>null,storeAsset,deleteAsset,pauseTheme}){
+    let chars=new Map();
+    const entries=()=>room().duo?[...users(),...chars.values()]:users();
+    const name=id=>isChar(id)?chars.get(id)?.name||id.slice(5):userName(id);
+    const thumbnail=id=>isChar(id)?charThumb(id.slice(5))||portraitUrl(id):userThumb(id);
+    const pairConfig=m=>m?.length===2?room().pairs?.[pairKey(m)]||{}:{};
     const hall=el('section',null,'louvre'),wall=el('div',null,'salon'),top=el('div',null,'museum-head'),foot=el('div',null,'museum-foot');
     let ids=[],focus='',cards=[],timer,drag,auto=false;
-    const enter=button('画廊',()=>{if(!entries().length)return notify('先添加一个 user 人设。');settings.gallery=true;save();refresh()});
+    const enter=button('画廊',()=>{if(!users().length&&!characters().length)return notify('先添加一个 user 人设。');settings.gallery=true;save();refresh()});
     stage.querySelector('.stage-top').append(enter);
     const exit=button('回镜',()=>leave()),play=button('巡展',()=>{auto=!auto;schedule()}),label=el('strong'),number=el('small');
     const prev=button('‹',()=>move(-1)),next=button('›',()=>move(1));
@@ -83,7 +88,7 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         const rows=[],available=allIds().filter(id=>!selected.has(id));
         const items=[...draft,...available];
         for(const [i,id] of items.entries()){
-            const title=name(id),chosen=selected.has(id);
+            const title=(room().duo?(isChar(id)?'Char · ':'User · '):'')+name(id),chosen=selected.has(id);
             if(query&&!((title+' '+id).toLowerCase().includes(query)))continue;
             const row=el('div',null,'art-row'),pick=el('label'),box=el('input'),img=el('img');
             img.draggable=false;img.alt='';img.loading='lazy';img.src=thumbnail(id)||'/User%20Avatars/'+encodeURIComponent(id);
@@ -122,7 +127,7 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         }
         list.replaceChildren(...(rows.length?rows:[el('p','没有匹配的人设')]));
     }
-    search.type='search';search.placeholder='搜索人设';search.oninput=drawList;
+    search.type='search';search.placeholder='搜索名字、User 或 Char';search.oninput=drawList;
     const tools=el('div'),actions=el('div');
     tools.append(button('全选',()=>{automatic=false;draft=exhibition(allIds(),[...draft,...allIds()]);drawList()}),
         button('清空',()=>{automatic=false;draft=[];drawList()}),
@@ -135,7 +140,12 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
     editor.append(count,search,tools,el('small','长按头像或名字拖动排序 · 点序号可直接改位置'),list,actions);
     function dispose(c){c.dead=true;c.frame.remove();for(const url of c.urls)URL.revokeObjectURL(url)}
     function clear(){clearTimeout(timer);drag=null;cards.forEach(dispose);cards=[]}
-    function leave(id){settings.gallery=false;save();auto=false;refresh();if(id)select(id,groups.get(id)?.[1])}
+    function leave(id){
+        const group=groups.get(id);
+        if(id&&(group?.some(isChar)||pairConfig(group).joint)){
+            immerse(true);auto=false;schedule();return;
+        }
+        settings.gallery=false;save();auto=false;refresh();if(id)select(id,groups.get(id)?.[1])}
     function schedule(){
         clearTimeout(timer);play.textContent=auto?'暂停':'巡展';
         if(editor.hidden&&!manager.isOpen()&&auto&&visible()&&!hall.hidden&&ids.length>1&&!document.hidden&&!drag)timer=setTimeout(()=>move(1),4800);
@@ -147,20 +157,36 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         frame.className='masterpiece';frame.setAttribute('aria-label',members.map(name).join(' × '));
         wall.append(frame);
         frame.onclick=e=>{if(!e.detail)immersive?immerse(false):c.slot?move(Math.sign(c.slot)):leave(id)};
-        for(const member of members)portrait(c,member);
+        const pair=pairConfig(members);
+        const split=()=>{for(const member of members)portrait(c,member)};
+        if(pair.joint&&pair.photo){
+            readAsset(pair.photo).then(blob=>{
+                if(c.dead)return;
+                if(!blob){split();return}
+                const mount=el('span',null,'art-mount'),mat=el('span'),img=el('img');
+                img.alt=members.map(name).join(' × ');img.draggable=false;
+                img.onerror=()=>{if(!c.dead){mount.remove();frame.classList.remove('joint');split()}};
+                img.src=URL.createObjectURL(blob);c.urls.push(img.src);
+                mat.append(img);mount.append(mat);frame.append(mount);frame.classList.add('joint');
+                overlayFrame(c,mount,pair.jointFrame);
+            }).catch(()=>{if(!c.dead)split()});
+        }else split();
         return c;
     }
-    function portrait(c,id){
-        const img=el('img'),mat=el('span'),mount=el('span',null,'art-mount'),config=manager.art(id);
-        manager.decorate(mount,config);img.alt=name(id);img.draggable=false;
-        mat.append(img);mount.append(mat);c.frame.append(mount);
-        if(config.frame)readAsset(config.frame).then(blob=>{
+    function overlayFrame(c,mount,asset){
+        if(asset)readAsset(asset).then(blob=>{
             if(!blob||c.dead)return;
             const overlay=el('img',null,'frame-art');overlay.alt='';
             overlay.src=URL.createObjectURL(blob);c.urls.push(overlay.src);
             mount.classList.add('custom-frame');mount.append(overlay);
         }).catch(()=>{});
-        const cfg=profile(id),avatar='/User%20Avatars/'+encodeURIComponent(id);
+    }
+    function portrait(c,id){
+        const img=el('img'),mat=el('span'),mount=el('span',null,'art-mount'),config=manager.art(id);
+        manager.decorate(mount,config);img.alt=name(id);img.draggable=false;
+        mat.append(img);mount.append(mat);c.frame.append(mount);
+        overlayFrame(c,mount,config.frame);
+        const cfg=isChar(id)?{}:profile(id),avatar=portraitUrl(id);
         const loadAvatar=()=>{
             if(c.dead)return;
             img.onerror=()=>{img.onerror=null;const thumb=thumbnail(id);if(thumb)img.src=thumb};
@@ -187,7 +213,11 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
         });
         const members=groups.get(focus);
         label.textContent=members.map(name).join(' × ');
-        inscription.textContent=members.map(id=>manager.art(id).text).filter(Boolean).join(' · ');number.textContent=String(i+1).padStart(2,'0')+'   /   '+String(ids.length).padStart(2,'0');
+        const pair=pairConfig(members);
+        const caption=[pair.relation,pair.anniversary].filter(Boolean).join(' · ');
+        inscription.textContent=[caption,pair.line,members.map(id=>manager.art(id).text).filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+        hall.querySelector('.museum-tip').textContent=members.some(isChar)||pair.joint?'左右滑动 · 轻触中央画作放大':'左右滑动 · 轻触中央画作入镜';
+        number.textContent=String(i+1).padStart(2,'0')+'   /   '+String(ids.length).padStart(2,'0');
         prev.disabled=next.disabled=play.disabled=ids.length<2;schedule();
     }
     function move(step){
@@ -211,6 +241,7 @@ export function gallery({stage,win,el,button,settings,save,entries,current,name,
     hall.onkeydown=e=>{if(!editor.hidden||manager.isOpen())return;if(e.key==='Escape')immerse(false);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
     function refresh(){
         clear();
+        if(settings.gallery&&visible())chars=characterList(characters());
         const all=allIds();
         if(lastRoom!==room().key){focus='';lastRoom=room().key}
         groups=new Map(worksFor(all,room()).map(pair=>[pair[0],pair]));

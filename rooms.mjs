@@ -1,10 +1,22 @@
+export const isChar=id=>typeof id==='string'&&id.startsWith('char/');
+export const pairKey=members=>JSON.stringify([...members].sort());
+export const portraitUrl=id=>isChar(id)?'/characters/'+encodeURIComponent(id.slice(5)):'/User%20Avatars/'+encodeURIComponent(id);
+export function characterList(cards){
+    const map=new Map();
+    for(const ch of cards||[]){
+        if(!ch?.avatar||ch.avatar==='none')continue;
+        const id='char/'+ch.avatar;
+        map.set(id,{id,name:ch.name||ch.avatar});
+    }
+    return map;
+}
 export function roomsFor(settings){
     if(!settings.halls?.length)settings.halls=[{key:'main',title:'卢浮宫',order:settings.galleryOrder,art:[]}];
     return settings.halls;
 }
 export function worksFor(all,room){
     const alive=new Set(all),order=Array.isArray(room.order)?[...new Set(room.order)]:[...alive];
-    if(!room.duo)return order.filter(x=>alive.has(x)).map(x=>[x]);
+    if(!room.duo)return order.filter(x=>!isChar(x)&&alive.has(x)).map(x=>[x]);
     const pairs=[];
     for(let i=0;i+1<order.length;i+=2){
         if(alive.has(order[i])&&alive.has(order[i+1]))pairs.push(order.slice(i,i+2));
@@ -51,7 +63,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     kind.onchange=()=>{
         const duo=kind.value==='pair';
         if(duo&&!Array.isArray(room.order))room.order=entries().map(x=>x.id);
-        assign('duo',duo);
+        assign('duo',duo);fillMembers();
     };
     skin.onchange=()=>assign('skin',skin.value);
     person.onchange=loadPerson;
@@ -67,7 +79,7 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
         releaseSample();const revision=sampleVersion;
         const cfg=art(person.value);
         decorate(preview,cfg);
-        const image=el('img');image.src='/User%20Avatars/'+encodeURIComponent(person.value);image.alt=name(person.value);
+        const image=el('img');image.src=portraitUrl(person.value);image.alt=name(person.value);
         preview.append(image);
         if(cfg.frame){
             const blob=await readAsset(cfg.frame).catch(()=>null);
@@ -84,18 +96,20 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
     const uploads=[];
     function syncAssets(){
         for(const u of uploads){
-            const key=(u.key==='frame'?art(person.value):room)[u.key];
+            const key=(u.paired?selectedPair():u.key==='frame'?art(person.value):room)[u.key];
             u.remove.disabled=!key;u.label.textContent=u.title+(key?' · 已设置':'');
         }
     }
     function upload(key,caption){
         const input=el('input'),label=el('span'),remove=button('移除',()=>change(''));
-        const music=key==='music',frame=key==='frame';
+        const music=key==='music',frame=key==='frame'||key==='jointFrame',paired=key==='photo'||key==='jointFrame';
         input.type='file';input.accept=music?'audio/*':frame?'image/png,image/webp':'image/png,image/webp,image/jpeg';
-        uploads.push({key,label,remove,title:caption});
+        uploads.push({key,label,remove,title:caption,paired});
         function change(value){
-            const old=(frame?art(person.value):room)[key];
-            if(frame){updateArt({frame:value});sample()}else assign(key,value);
+            const old=(paired?selectedPair():frame?art(person.value):room)[key];
+            if(paired){
+                patchPair({[key]:value,...(key==='photo'?{joint:!!value}:{})});loadPair();
+            }else if(frame){updateArt({frame:value});sample()}else assign(key,value);
             if(music)stop();
             syncAssets();if(old)deleteAsset(old).catch(()=>{});
         }
@@ -112,20 +126,61 @@ export function createRooms({settings,save,el,button,entries,name,hall,win,refre
         };
         const part=el('div',null,'room-upload');part.append(row(label,remove),input);return part;
     }
+    const pairs=el('section',null,'pair-settings'),pairSelect=el('select'),layout=el('select');
+    const relation=el('input'),anniversary=el('input'),line=el('textarea'),pairBody=el('div'),hint=el('small');
+    relation.maxLength=32;anniversary.maxLength=28;line.maxLength=100;
+    relation.placeholder='例如 · 青梅竹马';anniversary.placeholder='例如 · 初遇于 5 月 20 日';line.placeholder='写给彼此的一句话';line.rows=2;
+    options(layout,[['split','左右双框'],['joint','合照单框']]);
+    const selectedPair=()=>room.pairs?.[pairSelect.value]||{};
+    function patchPair(change){
+        if(!pairSelect.value)return;
+        room.pairs??={};
+        room.pairs[pairSelect.value]={...selectedPair(),...change};save();
+    }
+    function loadPair(){
+        const cfg=selectedPair();
+        layout.value=cfg.joint?'joint':'split';
+        relation.value=cfg.relation||'';anniversary.value=cfg.anniversary||'';line.value=cfg.line||'';
+        syncAssets();
+    }
+    function fillMembers(focus){
+        const people=entries(),list=worksFor(people.map(x=>x.id),room);
+        options(person,people.map(x=>[x.id,(isChar(x.id)?'Char · ':'User · ')+name(x.id)]));
+        if(focus&&people.some(x=>x.id===focus))person.value=focus;
+        pairs.hidden=!room.duo;
+        const choices=room.duo?list:[];
+        options(pairSelect,choices.map(m=>[pairKey(m),m.map(name).join(' × ')]));
+        const active=choices.find(m=>m.includes(focus));
+        if(active)pairSelect.value=pairKey(active);
+        pairBody.hidden=!choices.length;
+        hint.textContent=choices.length?'上传合照后自动切到单框。切回双框会保留合照。':'先点完成，在布展里勾选 User 或 Char，两两排好后保存。';
+        loadPair();loadPerson();
+    }
+    pairSelect.onchange=loadPair;
+    layout.onchange=()=>{
+        if(layout.value==='joint'&&!selectedPair().photo){layout.value='split';return notify('请先上传这对的合照。')}
+        patchPair({joint:layout.value==='joint'});
+    };
+    relation.oninput=()=>patchPair({relation:relation.value});
+    anniversary.oninput=()=>patchPair({anniversary:anniversary.value});
+    line.oninput=()=>patchPair({line:line.value});
+    pairBody.append(field('选择一对',pairSelect),field('展示方式',layout),
+        upload('photo','上传双人合照'),upload('jointFrame','合照画框 · 透明 PNG / WebP'),
+        field('关系名牌',relation),field('纪念日',anniversary),field('专属情话',line));
+    pairs.append(el('h4','双人画作与名牌'),hint,pairBody);
     controls.append(row(picker,add),field('展厅名',title),row(kind,skin),
-        el('small','新厅先点完成，再到布展选人。双人按顺序两两成对，落单者不展出。'),
+        el('small','新厅先点完成，再到布展选人。双人按顺序两两成对，落单者不展出。'),pairs,
         upload('back','展厅背景'),upload('decor','前景装饰 · 透明 PNG / WebP'),upload('music','循环音乐'),
         el('h4','私人画框与铭牌'),field('选择人设',person),row(preview,style,tint),
         upload('frame','专属画框 · 中间透明的 3:4 PNG / WebP'),field('铭牌题记',text),
         el('small','上传的画框优先显示，移除后恢复内置样式。修改自动保存，素材仅保存在当前浏览器。'));
-    function fill(){
+    function fill(focus){
         options(picker,rooms.map(r=>[r.key,r.title]));picker.value=room.key;
         title.value=room.title;kind.value=room.duo?'pair':'solo';skin.value=room.skin||'classic';
-        options(person,entries().map(x=>[x.id,name(x.id)]));loadPerson();controls.scrollTop=0;
+        fillMembers(focus);controls.scrollTop=0;
     }
     function open(id){
-        onPause();panel.hidden=false;fill();
-        if(id){person.value=id;loadPerson()}
+        onPause();panel.hidden=false;fill(id);
     }
     function decorate(node,cfg){
         node.classList.remove('custom-frame');node.dataset.trim=cfg.style||'classic';

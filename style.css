@@ -213,3 +213,13 @@
 .sample-frame:is(.custom-frame,[data-trim=bare])>img:first-child{inset:0;width:100%;height:100%;border-radius:0}
 .art-row.pair-start{background:#d6a9671a}
 .art-row.pair-end{border-bottom:2px solid #bd9568}
+.room-manager .pair-settings:not([hidden]),.pair-settings>div:not([hidden]){display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.pair-settings{padding:10px;border:1px solid #c9aa79;border-radius:12px;background:#fff7e8}
+.pair-settings label{grid-template-columns:minmax(0,1fr)}
+.pair-settings textarea{font:13px system-ui;color:#59362d;background:#fffaf1;border:1px solid #c6a479;border-radius:9px;padding:7px;resize:vertical}
+.diptych .masterpiece.joint .art-mount{height:100%;aspect-ratio:auto}
+.diptych .masterpiece.joint .art-mount>span{inset:5% 3.3%;background:#2f2123}
+.diptych .masterpiece.joint .art-mount>span img{object-fit:contain}
+.diptych .masterpiece.joint .art-mount.custom-frame>span{inset:0}
+.diptych .museum-foot>div{max-width:72%}
+.diptych .museum-foot .inscription{white-space:pre-line;max-height:min(5.4em,13dvh)}

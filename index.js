@@ -1,4 +1,4 @@
-import {gallery} from './gallery.mjs?v=0410';
+import {gallery} from './gallery.mjs?v=0411';
 import { setupUpdates } from './updater.mjs';
 import {createMirror} from './mirror.mjs';
 import { getContext } from '../../../extensions.js';
@@ -9,7 +9,7 @@ import { setupMobile } from './mobile.mjs?v=046';
 import { createOnlineMusic } from './online-music.mjs';
 const KEY='persona_stage';
 function boot(){if(document.getElementById('persona-stage-host'))return;const context=getContext();if(!context.extensionSettings)return console.error('[千梨镜] 酒馆扩展接口不可用');let settings=context.extensionSettings[KEY];if(!settings||typeof settings!=='object')settings=context.extensionSettings[KEY]={};settings.profiles??={};settings.uid??=crypto.randomUUID();const save=()=>getContext().saveSettingsDebounced();save();
-const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0410',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
+const host=document.createElement('div');host.id='persona-stage-host';document.body.append(host);const root=host.attachShadow({mode:'open'});const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./style.css?v=0411',import.meta.url).href;root.append(sheet);const wrap=document.createElement('div');wrap.innerHTML=`
 
 <section class="window hidden" aria-label="千梨镜"><header><button class="grip" aria-label="拖动展示台">⠿</button><strong>千梨镜</strong><div class="tools"><button class="update-entry">更新</button><button data-action="edit" title="布景编辑">布景</button><button data-action="expand" title="展开或缩小">⛶</button><button data-action="hide" title="收起">－</button></div></header>
 <div class="stage"><div class="backdrop"></div><canvas></canvas><div class="looking"><div class="rim"></div><div class="crest">✧</div><div class="actors"><figure class="actor main"><img alt="当前人设"><figcaption></figcaption></figure><figure class="actor partner hidden"><img alt="同台人设"><figcaption></figcaption></figure></div></div><div class="empty hidden">先在酒馆创建或选择一个 user 人设吧。</div><div class="caption"><h2></h2><p class="quote"></p><p class="lyric"></p></div><div class="stage-top"><label><input class="follow" type="checkbox">跟随当前 user</label><button data-action="reflect" title="镜面与原布景切换">原景</button></div></div>
@@ -115,6 +115,7 @@ function changePose(id,values){const p={...displayProfile(id),...values};if(ward
 const gestureDrafts=new WeakMap();
 const mobile=setupMobile({root,launch,settings,save,show,el,button,notify,getPose:figure=>gestureDrafts.get(figure)?.pose||displayProfile(figure.classList.contains('partner')?partner:current),putPose:(figure,p,commit)=>{const draft=gestureDrafts.get(figure),id=draft?.id||(figure.classList.contains('partner')?partner:current),outfitId=draft?draft.outfitId:wardrobe.active(id)?.id;if(!id)return;if(commit){gestureDrafts.delete(figure);if(outfitId)wardrobe.updatePose(id,poseOnly(p),outfitId);else put(id,{...profile(id),...poseOnly(p)})}else gestureDrafts.set(figure,{id,outfitId,pose:p})}});
 const museum=gallery({stage,win,storeAsset,deleteAsset,pauseTheme:()=>{audio.pause();$('[data-action=play]').textContent='♫ 播放主题曲'},el,button,settings,save,entries:()=>personas,current:()=>current,name:displayName,profile:displayProfile,readAsset,visible:()=>opened,notify,
+    characters:()=>getContext().characters||[],charThumb:file=>getContext().getThumbnailUrl?.('avatar',file),
     thumbnail:id=>getContext().getThumbnailUrl?.('persona',id),
     select:(id,other)=>{
         if(id!==current){current=id;settings.follow=false;$('.follow').checked=false;save()}
