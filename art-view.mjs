@@ -128,7 +128,7 @@ export function mountPictures({standalone,onClose,getContext,collect,item,images
         }catch(e){report(e)}
     }
     function actions(id,box){
-        const del=button('删除图片',()=>{
+        const del=button(standalone?'删除这张':'删除图片',()=>{
             if(working||!remove(id))return;
             display();
             if(viewer.open){if(ids().length)open(ids().at(-1));else viewer.close()}
@@ -180,6 +180,7 @@ export function mountPictures({standalone,onClose,getContext,collect,item,images
                 },{once:true});
             }catch(e){report(e)}
         }));
+        if(standalone)use.append(button('收回星绘预览到这套穿搭',collect));
         use.append(info('关闭猫猫时若星绘预览有变化，会询问是否收回本段回忆。局部重绘也可在基础图下点「画蒙版」。'));
         use.append(button('另存到猫猫图库',async()=>{
             try{

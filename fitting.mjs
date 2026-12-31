@@ -1,4 +1,4 @@
-import {artParams} from './art-view.mjs?v=0432';
+import {artParams} from './art-view.mjs?v=0433';
 import {lorePicker} from './bindings.mjs';
 // Only import the installed Meow's stateless modules. Never load its entry point.
 export async function loadMeow(){
@@ -202,7 +202,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             });
             if(route.url)for(const payload of batch)payload.direct??=api.directRequest(payload,adv.parameters,adv.model);
             check();
-            if(!confirm((route.url?'第三方：'+route.url:'官方通道')+' · 生成 '+batch.length+' 张图并分别存为新穿搭，可能消耗 NovelAI 额度。继续吗？'))return;
+            if(!confirm((route.url?'第三方：'+route.url:'官方通道')+' · 生成 '+batch.length+' 张图并存为同套穿搭的不同版本，可能消耗 NovelAI 额度。继续吗？'))return;
             for(const [i,payload] of batch.entries()){
                 check();route.verify();const timed=AbortSignal.any([signal,AbortSignal.timeout(180000)]);
                 note.textContent='正在生成 '+(i+1)+' / '+batch.length;
@@ -222,7 +222,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
                     image.onclick=()=>{if(!controller)view(item.image)};
                     image.style.cursor='zoom-in';
                 }
-                results.prepend(image,button('试穿 · '+title,()=>wear(item.id)),...(view?[button('大图与猫猫工具',()=>{if(!controller)view(item.image)})]:[]));
+                results.prepend(image,button('试穿 · '+title,()=>wear(item.id,item.image)),...(view?[button('大图与猫猫工具',()=>{if(!controller)view(item.image)})]:[]));
                 results.scrollIntoView({block:'nearest'});
             }
             note.textContent='已存入衣橱，点试穿即可展示。';paint.disabled=true;
@@ -232,7 +232,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             people.remove();capture.remove();preview.remove();tag.parentElement.remove();count.parentElement.remove();
             options.querySelector('summary').textContent='NovelAI 绘图配置';
             renderScenes();paint.textContent='用现有 Tags 生图';
-            note.textContent='跳过副 API，只调用绘图通道。生成后另存为新穿搭。';
+            note.textContent='跳过副 API，只调用绘图通道。生成后保留原图，同套图片可左右滑动切换。';
             panel.append(scenesBox,paint);
             setTimeout(()=>{if(!closed&&paint.isConnected)paint.click()},0);return;
         }

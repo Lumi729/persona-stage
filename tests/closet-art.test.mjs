@@ -24,3 +24,22 @@ test('refuse to save to a replaced image even if outfit still exists',()=>{
  assert.throws(()=>setOutfitTags(w,row),/变化/);
  assert.equal(w.outfits[0].positive,'blue');
 });
+
+import {addVersion,removeVersion,selectVersion,cleanOutfit} from '../core.mjs';
+test('versions stay together, wear swaps captions and deleting the active picture promotes another',()=>{
+ const a=cleanOutfit({id:'dress',name:'春',image:'a',positive:'blue',art:{payload:{seed:42}}});
+ addVersion(a,{image:'b',positive:'gold',art:{payload:{seed:67}}});
+ addVersion(a,{image:'c',positive:'red'});
+ const w=cleanWardrobe(JSON.parse(JSON.stringify({active:'dress',outfits:[a]})));
+ assert.equal(w.outfits.length,1);
+ const o=w.outfits[0];assert.equal(o.image,'a');
+ const row=outfitRecord(o.versions[0]);row.scene.prompt='yellow';setOutfitTags(w,row);
+ assert.equal(o.positive,'blue');
+ selectVersion(o,'b');assert.equal(o.positive,'yellow');assert.equal(o.art.payload.seed,67);
+ assert.equal(o.versions[0].art.payload.seed,42);assert.equal(o.name,'春');
+ removeVersion(o,'c');assert.equal(o.image,'b');
+ removeVersion(o,'b');assert.equal(o.image,'a');assert.equal(o.positive,'blue');
+ removeVersion(o,'a');assert.equal(o.image,'');assert.equal(o.positive,'blue');
+ assert.equal(o.name,'春');assert.equal(o.versions.length,0);
+ addVersion(o,{image:'d',positive:'white'});assert.equal(o.image,'d');assert.equal(o.id,'dress');
+});

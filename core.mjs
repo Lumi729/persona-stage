@@ -32,11 +32,43 @@ function cleanArt(art){
 function cleanCharacters(list){
  return Array.isArray(list)?list.slice(0,6).filter(c=>c?.prompt).map(c=>({name:str(c.name,80),prompt:str(c.prompt,8000),negative_prompt:str(c.negative_prompt,8000),x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5})):[];
 }
-export function cleanOutfit(x={}) {
+function cleanLook(x={}) {
  if (!x || typeof x !== 'object') x={};
  const pose=cleanProfile(x);
  return {id:str(x.id,150),name:str(x.name,100)||'未命名穿搭',description:str(x.description,20000),positive:str(x.positive,20000),negative:str(x.negative,20000),
  ...(x.art?{art:cleanArt(x.art)}:{}),characters:cleanCharacters(x.characters),image:str(x.image,150),scale:pose.scale,offsetX:pose.offsetX,offsetY:pose.offsetY,mirror:pose.mirror,fit:pose.fit};
+}
+export function cleanOutfit(x={}){
+ const o=cleanLook(x),seen=new Set([o.image]);
+ o.versions=[];
+ if(Array.isArray(x?.versions))for(const v of x.versions){
+  const look=cleanLook(v);
+  if(!look.image||seen.has(look.image))continue;
+  seen.add(look.image);look.id=o.id;o.versions.push(look);
+ }
+ if(!o.image&&o.versions.length)selectVersion(o,o.versions[0].image);
+ return o;
+}
+export function selectVersion(o,image){
+ if(o.image===image)return;
+ const i=o.versions.findIndex(v=>v.image===image);
+ if(i<0)throw Error('这张图已移除。');
+ const previous=cleanLook(o),next=o.versions[i];
+ if(previous.image)o.versions[i]=previous;else o.versions.splice(i,1);
+ Object.assign(o,next,{id:previous.id,name:previous.name,description:previous.description,art:next.art});
+}
+export function addVersion(o,values){
+ if(!values.image||[o,...o.versions].some(v=>v.image===values.image))throw Error('图片无效或已保存。');
+ const look=cleanLook({...values,id:o.id,name:o.name,description:o.description});
+ o.versions.push(look);
+ if(!o.image)selectVersion(o,look.image);
+ return look;
+}
+export function removeVersion(o,image){
+ if(o.image===image){
+  o.image='';delete o.art;
+  if(o.versions.length)selectVersion(o,o.versions[0].image);
+ }else o.versions=o.versions.filter(v=>v.image!==image);
 }
 export function cleanWardrobe(x={}) {
  if (!x || typeof x !== 'object') x={};

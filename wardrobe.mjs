@@ -1,6 +1,6 @@
-import {closetArt} from './closet-art.mjs?v=0432';
-import {openFitting} from './fitting.mjs?v=0432';
-import { cleanWardrobe, cleanOutfit } from './core.mjs?v=0432';
+import {closetArt} from './closet-art.mjs?v=0433';
+import {openFitting} from './fitting.mjs?v=0433';
+import { cleanWardrobe, cleanOutfit, addVersion, selectVersion } from './core.mjs?v=0433';
 
 export function createWardrobe({getContext,activeUser,displayName,profile,dataFor,settings,save,current,showPanel,body,el,button,notify,render,readAsset,storeAsset,deleteAsset}) {
     settings.wardrobes ??= {};
@@ -19,21 +19,28 @@ export function createWardrobe({getContext,activeUser,displayName,profile,dataFo
     function field(parent,label,value,textarea=false){const row=el('label',null,'field');row.append(el('span',label));const input=el(textarea?'textarea':'input');if(!textarea)input.type='text';input.value=value;input.maxLength=textarea?20000:100;input.spellcheck=false;row.append(input);parent.append(row);return input}
     function fitting(id,seed){
         cleanup();
+        let target=seed?.outfitId;
         closeFitting=openFitting({id,current,active:activeUser,getContext,displayName,profile,dataFor,body,el,button,showPanel,back:show,seed,view:image=>view(id,image),
-            remaining:()=>50-get(id).outfits.length,
+            remaining:()=>target||get(id).outfits.length<50?20:0,
             async store(blob,values,check){
                 const image=await storeAsset(blob);
                 try{
                     check();
                     const wardrobe=get(id);
+                    if(target){
+                        const owner=wardrobe.outfits.find(o=>o.id===target);
+                        if(!owner)throw Error('原穿搭已删除。');
+                        const next=addVersion(owner,{...values,image});
+                        put(id,wardrobe);return next;
+                    }
                     if(wardrobe.outfits.length>=50)throw Error('衣橱已满');
                     const item=cleanOutfit({...values,image,id:crypto.randomUUID()});
-                    wardrobe.outfits.unshift(item);put(id,wardrobe);return item;
+                    wardrobe.outfits.unshift(item);put(id,wardrobe);target=item.id;return item;
                 }catch(e){await deleteAsset(image);throw e}
             },
-            wear(outfitId){
+            wear(outfitId,image){
                 if(current()!==id)return;
-                const wardrobe=get(id);wardrobe.active=outfitId;put(id,wardrobe);
+                const wardrobe=get(id);if(image)selectVersion(wardrobe.outfits.find(o=>o.id===outfitId),image);wardrobe.active=outfitId;put(id,wardrobe);
                 render();body.closest('.panel')?.classList.add('hidden');cleanup();
             }
         });
@@ -43,12 +50,12 @@ export function createWardrobe({getContext,activeUser,displayName,profile,dataFo
         cleanup();showPanel('衣柜 · 当前展示人设');
         body.append(el('p','进入试衣间生图，或手动新建穿搭。每个 User 的衣橱单独保存。','hint'));
         const w=get(id),actions=el('div',null,'row');
-        actions.append(button('✧ 试衣间生图',()=>fitting(id)),button('收回星绘预览',()=>view(id)),button('＋ 新建穿搭',()=>edit(id)),button('使用原始立绘',()=>{const next=get(id);next.active='';put(id,next);render();show()}));body.append(actions);
+        actions.append(button('✧ 试衣间生图',()=>fitting(id)),button('＋ 新建穿搭',()=>edit(id)),button('使用原始立绘',()=>{const next=get(id);next.active='';put(id,next);render();show()}));body.append(actions);
         if(!w.outfits.length)body.append(el('p','还没有穿搭。新建一套，保存图片和生图 tags 吧。'));
         for(const o of w.outfits){
             const card=el('div',null,'card'),image=el('img');image.alt=o.name;
             if(o.image){image.onclick=()=>view(id,o.image);image.style.cursor="zoom-in";card.append(image);readAsset(o.image).then(blob=>{if(!card.isConnected)return;if(blob){const url=URL.createObjectURL(blob);previews.push(url);image.src=url}else image.alt='此设备缺少展示图'})}
-            const detail=el('div');detail.append(el('strong',o.name),el('small',o.positive||'尚未填写正向 tags'));
+            const detail=el('div');detail.append(el('strong',o.name+(o.image?' · '+(1+o.versions.length)+' 张':'')),el('small',o.positive||'尚未填写正向 tags'));
             const row=el('div',null,'row');if(o.image)row.append(button('大图与猫猫工具',()=>view(id,o.image)));row.append(button(w.active===o.id?'正在穿着':'换装展示',()=>{const next=get(id);next.active=o.id;put(id,next);render();show()}),button('编辑',()=>edit(id,o.id)),button('复制正向',()=>copy(o.positive)),button('复制负向',()=>copy(o.negative)));
             detail.append(row);card.append(detail);body.append(card);
         }
@@ -81,20 +88,20 @@ export function createWardrobe({getContext,activeUser,displayName,profile,dataFo
             if(busy||loading)return;
             if(!positive.value.trim())return notify('请先填写正向 Tags');
             if(pending&&!confirm('未保存的上传图片不会带入，继续吗？'))return;
-            fitting(id,{name:name.value,description:request.value,direct:true,positive:positive.value,negative:negative.value,characters:draft.characters});
+            fitting(id,{outfitId:original?.id,name:name.value,description:request.value,direct:true,positive:positive.value,negative:negative.value,characters:draft.characters});
         }));
         form.append(button('进入试衣间生图',()=>{
             if(busy||loading)return;
             if((pending||clear||positive.value!==draft.positive||negative.value!==draft.negative)&&!confirm('试衣间只带入名称和穿搭描述。未保存的手动改动将丢失，继续吗？'))return;
-            fitting(id,{name:name.value,description:request.value});
+            fitting(id,{outfitId:original?.id,name:name.value,description:request.value});
         }));
-        form.append(button('移除展示图',()=>{uploadRevision++;loading=false;submit.disabled=busy;pending=null;clear=true;cleanup();preview.hidden=true;upload.value=''}));
+        form.append(button('移除展示图',()=>{if(draft.image&&!confirm('保存后移除当前展示图，其他版本保留。继续？'))return;uploadRevision++;loading=false;submit.disabled=busy;pending=null;clear=true;cleanup();preview.hidden=true;upload.value=''}));
         const row=el('div',null,'row'),submit=el('button','保存穿搭');submit.type='submit';row.append(submit,button('取消',show));form.append(row);
-        form.onsubmit=async e=>{e.preventDefault();if(busy||loading)return;busy=true;submit.disabled=true;let created='';try{const w=get(id);if(!original&&w.outfits.length>=50)throw Error('每个人设最多保存 50 套穿搭，请先整理衣柜。');if(pending)created=await storeAsset(pending);const updated=cleanOutfit({...draft,art:created||clear?undefined:draft.art,name:name.value,description:request.value,positive:positive.value,negative:negative.value,image:created||(clear?'':draft.image)});const at=w.outfits.findIndex(o=>o.id===draft.id);if(at<0)w.outfits.push(updated);else w.outfits[at]=updated;put(id,w);if(draft.image&&draft.image!==updated.image)await deleteAsset(draft.image);if(current()===id)render();show();notify('穿搭已保存，点击“换装展示”即可使用。')}catch(e){if(created)await deleteAsset(created);notify(e.message||'保存失败')}finally{busy=false;submit.disabled=false}};
-        if(original)form.append(button('删除这套穿搭',async()=>{if(busy||!confirm('删除这套穿搭及其展示图？'))return;busy=true;const w=get(id);w.outfits=w.outfits.filter(o=>o.id!==draft.id);if(w.active===draft.id)w.active='';put(id,w);await deleteAsset(draft.image);if(current()===id)render();show()}));
+        form.onsubmit=async e=>{e.preventDefault();if(busy||loading)return;busy=true;submit.disabled=true;let created='';try{const w=get(id);if(!original&&w.outfits.length>=50)throw Error('每个人设最多保存 50 套穿搭，请先整理衣柜。');if(pending)created=await storeAsset(pending);if(created&&draft.image)draft.versions.push({...draft,versions:undefined});const updated=cleanOutfit({...draft,art:created||clear?undefined:draft.art,name:name.value,description:request.value,positive:positive.value,negative:negative.value,image:created||(clear?'':draft.image)});const at=w.outfits.findIndex(o=>o.id===draft.id);if(at<0)w.outfits.push(updated);else w.outfits[at]=updated;put(id,w);if(clear&&draft.image)await deleteAsset(draft.image);if(current()===id)render();show();notify('穿搭已保存，点击“换装展示”即可使用。')}catch(e){if(created)await deleteAsset(created);notify(e.message||'保存失败')}finally{busy=false;submit.disabled=false}};
+        if(original)form.append(button('删除整套穿搭',async()=>{if(busy||!confirm('永久删除「'+draft.name+'」和全部 '+(draft.image?1+draft.versions.length:0)+' 张图片及 tags？'))return;busy=true;const w=get(id);w.outfits=w.outfits.filter(o=>o.id!==draft.id);if(w.active===draft.id)w.active='';put(id,w);await Promise.allSettled([draft,...draft.versions].filter(v=>v.image).map(v=>deleteAsset(v.image)));if(current()===id)render();show()}));
         body.append(form);
     }
-    async function exportAll(id){try{const w=get(id),outfits=[];let size=0;for(const o of w.outfits){const blob=await readAsset(o.image);if(o.image&&!blob)throw Error('衣柜中有缺失图片，请补齐或移除后再导出。');const image=blob?await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)}):'';size+=image.length;if(size>40*1024*1024)throw Error('衣柜图片合计过大，请减少图片大小后导出。');outfits.push({...o,art:o.art?{...o.art,excerpt:''}:undefined,image})}const payload={format:'persona-stage-wardrobe',version:1,active:w.active,outfits};const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));const a=el('a');a.href=url;a.download='千梨镜-衣柜.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);notify('衣柜已导出，包含 tags 和展示图。')}catch(e){notify(e.message||'导出失败')}}
-    function importAll(id){const input=el('input');input.type='file';input.accept='.json';input.onchange=async()=>{const file=input.files[0];if(!file)return;const created=[];try{if(file.size>42*1024*1024)throw Error('衣柜文件不能超过 42 MB。');const raw=JSON.parse(await file.text());if(raw?.format!=='persona-stage-wardrobe'||raw.version!==1||!Array.isArray(raw.outfits))throw Error('这不是千梨镜的衣柜文件。');if(get(id).outfits.length+raw.outfits.length>50)throw Error('导入后超过 50 套，请先整理衣柜。');const additions=[];for(const item of raw.outfits){const o=cleanOutfit(item);o.id=crypto.randomUUID();o.image='';if(item.image){if(typeof item.image!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(item.image))throw Error('衣柜包含无法识别的图片。');const blob=await(await fetch(item.image)).blob();if(blob.size>8*1024*1024)throw Error('单张展示图不能超过 8 MB。');const decoded=await createImageBitmap(blob);decoded.close();o.image=await storeAsset(blob);created.push(o.image)}additions.push(o)}const w=get(id);if(w.outfits.length+additions.length>50)throw Error('衣柜数量超过限制。');w.outfits.push(...additions);put(id,w);show();notify('已添加到当前人设衣柜，原有穿搭保留。')}catch(e){for(const asset of created)await deleteAsset(asset);notify(e.message||'导入失败')}};input.click()}
+    async function exportAll(id){try{const w=get(id),outfits=[];let size=0;async function pack(o){const blob=await readAsset(o.image);if(o.image&&!blob)throw Error('衣柜中有缺失图片，请补齐或移除后再导出。');const image=blob?await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)}):'';size+=image.length;if(size>40*1024*1024)throw Error('衣柜图片合计过大，请减少图片大小后导出。');return {...o,versions:undefined,art:o.art?{...o.art,excerpt:''}:undefined,image}}for(const o of w.outfits){const packed=await pack(o);packed.versions=[];for(const v of o.versions)packed.versions.push(await pack(v));outfits.push(packed)}const payload={format:'persona-stage-wardrobe',version:1,active:w.active,outfits};const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));const a=el('a');a.href=url;a.download='千梨镜-衣柜.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);notify('衣柜已导出，包含 tags 和展示图。')}catch(e){notify(e.message||'导出失败')}}
+    function importAll(id){const input=el('input');input.type='file';input.accept='.json';input.onchange=async()=>{const file=input.files[0];if(!file)return;const created=[];try{if(file.size>42*1024*1024)throw Error('衣柜文件不能超过 42 MB。');const raw=JSON.parse(await file.text());if(raw?.format!=='persona-stage-wardrobe'||raw.version!==1||!Array.isArray(raw.outfits))throw Error('这不是千梨镜的衣柜文件。');if(get(id).outfits.length+raw.outfits.length>50)throw Error('导入后超过 50 套，请先整理衣柜。');const additions=[];async function unpack(item){const o=cleanOutfit({...item,versions:[]});o.id=crypto.randomUUID();o.image='';if(item.image){if(typeof item.image!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(item.image))throw Error('衣柜包含无法识别的图片。');const blob=await(await fetch(item.image)).blob();if(blob.size>8*1024*1024)throw Error('单张展示图不能超过 8 MB。');const decoded=await createImageBitmap(blob);decoded.close();o.image=await storeAsset(blob);created.push(o.image)}return o}for(const item of raw.outfits){const o=await unpack(item);for(const v of item.versions||[])addVersion(o,await unpack(v));additions.push(o)}const w=get(id);if(w.outfits.length+additions.length>50)throw Error('衣柜数量超过限制。');w.outfits.push(...additions);put(id,w);show();notify('已添加到当前人设衣柜，原有穿搭保留。')}catch(e){for(const asset of created)await deleteAsset(asset);notify(e.message||'导入失败')}};input.click()}
     return {show,active,updatePose,cleanup,fittingOpen:()=>!!closeFitting||!!viewer?.busy()};
 }

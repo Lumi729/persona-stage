@@ -1,4 +1,4 @@
-import {mountPictures,currentPreview} from './art-view.mjs?v=0432';
+import {mountPictures,currentPreview} from './art-view.mjs?v=0433';
 import {lorePicker} from './bindings.mjs';
 import {daysTogether,localDay,promptFor,moodOf} from './journal.mjs?v=0428';
 import {isChar,pairKey} from './rooms.mjs?v=0411';

@@ -1,14 +1,15 @@
-import {mountPictures,currentPreview} from './art-view.mjs?v=0432';
+import {mountPictures,currentPreview} from './art-view.mjs?v=0433';
 import {paintMemory} from './illustration.mjs?v=0431';
-import {loadMeow} from './fitting.mjs?v=0432';
-import {cleanOutfit} from './core.mjs?v=0432';
+import {loadMeow} from './fitting.mjs?v=0433';
+import {addVersion,removeVersion,selectVersion} from './core.mjs?v=0433';
 
 export function outfitRecord(o){
     const scene={title:o.art?.title||o.name,prompt:o.positive,negative_prompt:o.negative,characters:structuredClone(o.characters),full_prompt:!!o.art?.full_prompt};
     return {...o.art,asset:o.image,outfit:o.id,scene,memory:o.art?.memory||o.description};
 }
 export function setOutfitTags(w,row){
-    const o=w.outfits.find(o=>o.id===row.outfit&&o.image===row.asset);
+    const owner=w.outfits.find(o=>o.id===row.outfit);
+    const o=owner&&[owner,...owner.versions].find(v=>v.image===row.asset);
     if(!o)throw Error('原穿搭已变化，请重新打开。');
     const s=row.scene;
     o.art={...o.art,title:s.title,original:row.original,full_prompt:s.full_prompt};
@@ -17,12 +18,15 @@ export function setOutfitTags(w,row){
 export function closetArt({id,image,current,get,put,body,el,button,readAsset,storeAsset,deleteAsset,getContext,notify,show,render}){
     const root=el('div',null,'closet-art'),images=el('div');root.append(images);body.append(root);
     let controller,changed=false,closed=false;
-    const rows=get(id).outfits.filter(o=>o.image).map(outfitRecord);
+    const owner=get(id).outfits.find(o=>[o,...o.versions].some(v=>v.image===image));
+    if(!owner){root.remove();notify('请先选一套穿搭。');return}
+    const rows=[owner,...owner.versions].filter(v=>v.image).map(outfitRecord);
     const item={illustrations:rows.map(r=>r.asset),artHistory:rows};
     const valid=()=>!closed&&root.isConnected&&current()===id;
     function source(asset){
         const row=rows.find(r=>r.asset===asset);
-        const o=valid()&&row&&get(id).outfits.find(o=>o.id===row.outfit&&o.image===asset);
+        const group=valid()&&row&&get(id).outfits.find(o=>o.id===owner.id);
+        const o=group&&[group,...group.versions].find(v=>v.image===asset);
         if(!o)throw Error('穿搭或 User 已变化，已停止。');
         return o;
     }
@@ -32,13 +36,13 @@ export function closetArt({id,image,current,get,put,body,el,button,readAsset,sto
             if(!valid()||controller?.signal.aborted)throw Error('任务已停止。');
             if(base)source(base.image);
             const w=get(id);
-            if(w.outfits.length>=50)throw Error('衣橱已满，请先整理。');
-            const name=base?base.name.slice(0,90)+' · 重绘':'星绘 · '+(scene?.title||'新穿搭');
-            const o=cleanOutfit({id:crypto.randomUUID(),image:asset,name,description:base?.description||'',
+            const group=w.outfits.find(o=>o.id===owner.id);
+            if(!group)throw Error('穿搭已删除。');
+            const o=addVersion(group,{image:asset,
                 positive:scene?.prompt,negative:scene?.negative_prompt,characters:scene?.characters,
-                art:{payload,original:scene,title:scene?.title||name,tag,draw,full_prompt:scene?.full_prompt,
-                    memory:base?.art?.memory||base?.description,excerpt:base?.art?.excerpt}});
-            w.outfits.unshift(o);put(id,w);
+                art:{payload,original:scene,title:scene?.title||group.name,tag,draw,full_prompt:scene?.full_prompt,
+                    memory:base?.art?.memory||group.description,excerpt:base?.art?.excerpt}});
+            put(id,w);
             rows.push(outfitRecord(o));item.illustrations.push(asset);changed=true;
             return asset;
         }catch(e){await deleteAsset(asset);throw e}
@@ -46,10 +50,10 @@ export function closetArt({id,image,current,get,put,body,el,button,readAsset,sto
     async function redraw(row,progress){
         if(controller)throw Error('正在绘图。');
         const base=source(row.asset),ctx=getContext(),ext=ctx.extensionSettings;
-        if(get(id).outfits.length>=50)throw Error('衣橱已满，请先整理。');
+
         const route=document.getElementById('meow-panel')?.meowImageRoute?.snapshot();
         if(!route||!ext.meow)throw Error('请更新猫猫星绘并检查绘图通道。');
-        if(!confirm('使用猫猫当前绘图设置和新种子重绘「'+base.name+'」？仅调用绘图通道，消耗绘图额度，另存为新穿搭。'))return false;
+        if(!confirm('使用猫猫当前绘图设置和新种子重绘「'+base.name+'」？仅调用绘图通道，消耗绘图额度，存入本套穿搭并保留原图。'))return false;
         controller=new AbortController();
         try{
             const signal=controller.signal,api=await loadMeow();
@@ -67,7 +71,7 @@ export function closetArt({id,image,current,get,put,body,el,button,readAsset,sto
         try{
             if(!valid()||controller)return;
             const {blob,scene,payload}=await currentPreview(getContext().extensionSettings);
-            if(!valid()||!confirm('将猫猫星绘当前预览另存到这位 User 的衣橱？'))return;
+            if(!valid()||!confirm('将猫猫星绘当前预览加入「'+owner.name+'」？'))return;
             const asset=await append(blob,scene,payload,null,'星绘预览',payload.model);
             if(valid())gallery.open(asset);
         }catch(e){notify(e.message)}
@@ -77,15 +81,15 @@ export function closetArt({id,image,current,get,put,body,el,button,readAsset,sto
         save(row){source(row.asset);const w=get(id);setOutfitTags(w,row);put(id,w);changed=true},
         remove(asset){
             const base=source(asset);
-            if(!confirm('移除「'+base.name+'」的图片？保留穿搭和 tags。'))return false;
+            if(!confirm('只删除「'+base.name+'」中正在查看的这张图？其他图片和穿搭保留。'))return false;
             const w=get(id),o=w.outfits.find(x=>x.id===base.id);
-            o.image='';delete o.art;put(id,w);
+            removeVersion(o,asset);put(id,w);
             item.illustrations=item.illustrations.filter(x=>x!==asset);
-            if(!w.outfits.some(x=>x.image===asset))deleteAsset(asset).catch(()=>notify('图片清理失败。'));
+            if(!w.outfits.some(x=>[x,...x.versions].some(v=>v.image===asset)))deleteAsset(asset).catch(()=>notify('图片清理失败。'));
             changed=true;return true;
         },
         coverButton:(_,asset)=>button('换装展示',()=>{
-            const base=source(asset),w=get(id);w.active=base.id;put(id,w);changed=true;
+            const base=source(asset),w=get(id);selectVersion(w.outfits.find(o=>o.id===base.id),asset);w.active=base.id;put(id,w);changed=true;
             root.querySelector('.ql-art-view').close();
         }),
         onClose(){
@@ -95,7 +99,7 @@ export function closetArt({id,image,current,get,put,body,el,button,readAsset,sto
         }
     });
     if(image&&item.illustrations.includes(image))gallery.open(image);
-    else if(!image)collect().finally(()=>{if(!changed){closed=true;root.remove()}});
+
     else{root.remove();notify('未找到这套穿搭的展示图。')}
     return {busy:()=>!!controller,close(){closed=true;controller?.abort();gallery.close();root.remove()}};
 }
