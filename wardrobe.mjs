@@ -1,4 +1,4 @@
-import {openFitting} from './fitting.mjs';
+import {openFitting} from './fitting.mjs?v=045';
 import { cleanWardrobe, cleanOutfit } from './core.mjs';
 
 export function createWardrobe({getContext,activeUser,displayName,profile,dataFor,settings,save,current,showPanel,body,el,button,notify,render,readAsset,storeAsset,deleteAsset}) {

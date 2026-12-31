@@ -3,7 +3,7 @@ import {createMirror} from './mirror.mjs';
 import { getContext } from '../../../extensions.js';
 import { saveSettings, user_avatar } from '../../../../script.js';
 import { THEMES, cleanProfile, styleFor, collectPersonas, parseLrc, lyricAt, parsePackage } from './core.mjs';
-import { createWardrobe } from './wardrobe.mjs?v=044';
+import { createWardrobe } from './wardrobe.mjs?v=045';
 import { setupMobile } from './mobile.mjs?v=042';
 import { createOnlineMusic } from './online-music.mjs';
 const KEY='persona_stage';

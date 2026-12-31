@@ -42,7 +42,7 @@ export function picturePayload(api,scene,config,advanced){
         payload.direct=api.directRequest(payload,extra,model);
     return payload;
 }
-async function applyReferences(api,payload,advanced,list,token,signal){
+async function applyReferences(api,payload,advanced,list,route,signal){
     const state=list.find(x=>x.id==='meow-tools-state')?.state;
     if(!state?.bad)return;
     const vibes=state.vibeOn===false?[]:(state.vibes||[]).filter(v=>v.enabled!==false);
@@ -55,8 +55,8 @@ async function applyReferences(api,payload,advanced,list,token,signal){
             const key=model+'|'+Math.round(v.info*100)/100;
             v.token=v.tokens?.[key]||list.find(x=>x.id===v.libId)?.tokens?.[key]||(v.tokenKey===key?v.token:'');
             if(!v.token){
-                if(!v.image||!token)throw Error('氛围参考需要原图与直连 Token。');
-                v.token=await api.encodeVibe(v.image,v.info,model,token,signal);
+                if(!v.image)throw Error('氛围参考需要原图。');
+                v.token=await route.encode(v.image,v.info,model,signal);
             }
         }
     }
@@ -71,7 +71,7 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
     stop.hidden=true;wrap.append(note,stop,panel,results,button('返回衣橱',back));
     const context=getContext(),key=()=>JSON.stringify([active(),getContext().characterId,getContext().groupId,getContext().getCurrentChatId?.()]);
     const origin=key();
-    let controller,closed=false;
+    let controller,closed=false,detach;
     const check=()=>{if(closed||!wrap.isConnected||origin!==key()||current()!==id||controller?.signal.aborted)throw new DOMException('已停止','AbortError')};
     const task=fn=>async()=>{
         if(controller)return;
@@ -134,7 +134,11 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
         const tag=presets('生图 Tags 预设',tagProfiles),draw=presets('NovelAI 绘图配置',drawProfiles);
         const count=input(options,'本次张数（1–20）',secondary.image_count||1,'number');
         count.min=1;count.max=20;
-        const token=input(options,'仅直连需要 · 本次 NovelAI Token（不保存）','','password');token.autocomplete='off';
+        const shared=document.getElementById('meow-panel')?.meowImageRoute;
+        const connection=section('NovelAI 通道 · 与猫猫共用');
+        const controls=el('div');connection.append(controls);
+        if(shared)detach=shared.mount(controls);
+        else controls.textContent='请更新猫猫星绘到 0.9.49 后刷新，以便共用直连配置。';
         const preview=section('核对副 API 发送顺序'),raw=el('pre');
         preview.append(raw);
         const scenesBox=el('div'),send=button('② 生成 Tags',task(async signal=>{
@@ -174,15 +178,16 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
             const adv=profile?.advanced||advanced;
             const batch=scenes.map(scene=>picturePayload(api,scene,config,adv));
             const refs=ext.meow_gallery_scope?await api.galleryStore(ext.meow_gallery_scope+':tools').list():[];
-            const direct=batch.some(p=>p.direct)||refs.some(r=>r.id==='meow-tools-state'&&r.state?.bad&&api.toolsActive({vibes:r.state.vibeOn===false?[]:r.state.vibes,references:r.state.references}));
-            if(direct&&!token.value.trim()){options.open=true;throw Error('当前配置需要直连，请在预设与绘图中填写本次 Token。')}
+            if(!shared)throw Error('请先更新猫猫星绘到 0.9.49 并刷新。');
+            const route=shared.snapshot();
+            if(route.url)for(const payload of batch)payload.direct??=api.directRequest(payload,adv.parameters,adv.model);
             check();
-            if(!confirm('生成 '+batch.length+' 张图并分别存为新穿搭，可能消耗 NovelAI 额度。继续吗？'))return;
+            if(!confirm((route.url?'第三方：'+route.url:'官方通道')+' · 生成 '+batch.length+' 张图并分别存为新穿搭，可能消耗 NovelAI 额度。继续吗？'))return;
             for(const [i,payload] of batch.entries()){
-                check();const timed=AbortSignal.any([signal,AbortSignal.timeout(180000)]);
+                check();route.verify();const timed=AbortSignal.any([signal,AbortSignal.timeout(180000)]);
                 note.textContent='正在生成 '+(i+1)+' / '+batch.length;
-                await applyReferences(api,payload,adv,refs,token.value.trim(),timed);check();
-                const src=payload.direct?await api.requestDirect(payload.direct,token.value.trim(),timed):await api.requestImage(payload,getContext().getRequestHeaders(),timed);
+                await applyReferences(api,payload,adv,refs,route,timed);check();route.verify();
+                const src=payload.direct?await route.image(payload.direct,timed):await api.requestImage(payload,getContext().getRequestHeaders(),timed);
                 check();const blob=await (await fetch(src)).blob();
                 if(blob.size>8*1024*1024)throw Error('图片超过衣柜 8 MB 限制。');
                 const bitmap=await createImageBitmap(blob);bitmap.close();check();
@@ -197,11 +202,11 @@ export function openFitting({id,current,active,getContext,displayName,profile,da
         }));
         panel.append(prepare,send,scenesBox,paint);
         panel.addEventListener('input',e=>{
-            if(!scenesBox.contains(e.target)&&![name,token,draw,depth].includes(e.target))invalidate();
+            if(!scenesBox.contains(e.target)&&!controls.contains(e.target)&&![name,draw,depth].includes(e.target))invalidate();
         });
         invalidate();note.textContent='只在千梨镜内使用。每张图单独存为新穿搭。';
         if(secondary.appearance_enabled!==false)await refresh();
     }
     task(setup)();
-    return ()=>{closed=true;controller?.abort();wrap.querySelectorAll('input[type=password]').forEach(n=>n.value='')};
+    return ()=>{closed=true;detach?.();controller?.abort();wrap.querySelectorAll('input[type=password]').forEach(n=>n.value='')};
 }
