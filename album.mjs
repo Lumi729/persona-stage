@@ -1,12 +1,13 @@
+import {filterChats} from './chat-owner.mjs?v=0436';
 import {mountPictures,currentPreview} from './art-view.mjs?v=0433';
 import {lorePicker} from './bindings.mjs';
 import {daysTogether,localDay,promptFor,moodOf} from './journal.mjs?v=0428';
 import {isChar,pairKey} from './rooms.mjs?v=0411';
 
-export async function chatFiles(c,avatar,fetcher=fetch){
+export async function chatFiles(c,avatar,fetcher=fetch,signal){
     if(!avatar||!c.characters.some(ch=>ch?.avatar===avatar))throw Error('未找到角色卡');
     const response=await fetcher('/api/characters/chats',{method:'POST',headers:c.getRequestHeaders(),
-        body:JSON.stringify({avatar_url:avatar,simple:true})});
+        signal,body:JSON.stringify({avatar_url:avatar,simple:true})});
     if(!response.ok)throw Error('无法获取存档');
     const data=await response.json();
     if(!data||data.error)throw Error('未找到存档目录');
@@ -101,7 +102,9 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
     album.hidden=true;album.append(header,tabs,page);hall.append(album);
     let members=[],key='',tab=0,scene={},version=0,urls=[],index=0;
     const data=()=>settings.pairAlbums?.[key]||[];
+    let scanController;
     function clear(){
+        scanController?.abort();scanController=null;
         version++;urls.forEach(url=>URL.revokeObjectURL(url));urls=[];
         page.replaceChildren();page.scrollTop=0;
     }
@@ -170,7 +173,7 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         if(pair){
             const c=getContext(),card=c.characters.find(x=>x?.avatar===pair.avatar);
             select.disabled=true;
-            draft.append(field('绑定聊天存档 · '+(card?.name||pair.avatar),select),hint);
+            draft.append(field('绑定聊天存档 · '+name(pair.user)+' × '+(card?.name||pair.avatar),select),hint);
             const reload=button('刷新存档',load);
             draft.append(reload);
             let loaded=false;
@@ -180,13 +183,20 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
                 const previous=select.value;
                 select.replaceChildren();hint.textContent='正在读取 '+pair.avatar+' 的存档…';
                 try{
-                    const files=await chatFiles(c,pair.avatar);
+                    scanController=new AbortController();
+                    const signal=scanController.signal;
+                    const list=await chatFiles(c,pair.avatar,fetch,signal);
                     if(token!==version)return;
-                    select.add(new Option('请选择存档',''));
+                    const {matches:files,totals}=await filterChats(c,pair,list,signal,(done,total)=>{
+                        hint.textContent='正在识别存档中的 User · '+done+' / '+total;
+                    });
+                    if(token!==version)return;
+                    select.add(new Option(files.length?'请选择存档':'没有确认属于这对的存档',''));
                     for(const file of files)select.add(new Option(file,file));
                     select.value=files.includes(previous)?previous:files.length===1?files[0]:'';
                     select.disabled=!files.length;loaded=true;
-                    hint.textContent=files.length?'仅列出这张角色卡的存档。若同一角色有多个 User，请选择对应的聊天。':'这张角色卡还没有聊天存档。';
+                    hint.textContent='本对 '+files.length+' 个存档。'+(totals.mixed?' 多人或身份冲突 '+totals.mixed+' 个。':'')+
+                        (totals.unknown?' 无法确认 '+totals.unknown+' 个。':'')+(totals.failed?' 读取失败 '+totals.failed+' 个，可刷新重试。':'');
                 }catch{
                     if(token===version)hint.textContent='无法读取这张角色卡的存档，请点刷新存档重试。';
                 }finally{loading=false;reload.disabled=false}
@@ -195,7 +205,8 @@ export function createAlbum({getContext,hall,settings,save,el,button,name,notify
         }
         draft.append(button('创建并打开',()=>{
             if(token!==version)return;
-            if(pair&&(loading||select.disabled))return notify('请等本厅角色的聊天存档加载完成。');
+            if(pair&&loading)return notify('正在识别聊天存档。');
+            if(pair&&select.disabled)return notify('没有可绑定的存档，请检查 User 后刷新。');
             const chat=pair?select.value:'';
             if(pair&&!chat)return notify('请先选择聊天存档');
             if(chat&&books.some(b=>b.chat===chat))return notify('这个聊天已在书架上。');
